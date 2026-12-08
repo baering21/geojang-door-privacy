@@ -40,6 +40,10 @@ a{color:inherit}
 .mk.x.off{border-color:#D1D5DB}
 .ptools{display:flex;gap:8px;margin:0 0 6px}
 .ptools .ib{flex:1;min-height:42px}
+.row .tm.rk{font-size:22px;color:var(--sea);min-width:1.6em;text-align:center}
+.row small.rtg{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:2px 0}
+.stars{color:#D97706;font-size:12.5px;letter-spacing:-1px}
+.pill.g{background:#EEF0F2;color:#4B5563}
 .ib.on{background:#13212E;color:#fff;border-color:#13212E}
 .ib.add,.btn.add{background:#E6F6F0;border-color:#B7E4D4;color:#0F766E}
 .row.ed{cursor:default}
@@ -385,7 +389,7 @@ function shownOnMap(id, inPlan, done) {
   if (id === 's1' || id === sel || id === target) return true;
   if (mapFilter === 'rides') return k === 'ride';
   if (mapFilter === 'plan') return inPlan;
-  if (mapFilter === 'todo') return inPlan && !done;
+  if (mapFilter === 'todo') return inPlan ? !done : k === 'ride' && id !== 's8' && !PLACES[id].closed;
   if (mapFilter === 'extra') return k === 'ride' && !inPlan;
   if (mapFilter === 'food') return k === 'food';
   return true;
@@ -1038,12 +1042,64 @@ function planRows() {
   if (editing) h += `<button type="button" class="btn" data-act="reset" style="width:100%;margin-top:8px">${resetArm ? '한 번 더 누르면 처음 계획으로 되돌려요 (탄 기록도 지워져요)' : '처음 계획으로 되돌리기'}</button>`;
   return h;
 }
+// ---------- attractions not ridden yet, best first ----------
+// [popularity 1-10 (rough, from common reviews), outdoor = gets wet / may pause in rain]
+const REC = {a_soarin: [10, 0], s5: [10, 0], s9: [9, 0], s7: [9, 0], s10: [9, 0], s4: [9, 0], s2: [8, 0], s3: [8, 0],
+  a_20k: [7, 0], x1: [7, 1], a_sinbad: [7, 0], a_turtle: [7, 0], a_nemo: [6, 0], x2: [6, 1], a_bigcity: [5, 1], a_lamp: [6, 0],
+  a_jasmine: [5, 1], a_railAW: [5, 1], a_railPD: [5, 1], a_tink: [5, 1], a_flounder: [5, 1], a_caravan: [4, 0], a_fortress: [4, 1],
+  a_scuttle: [4, 1], a_jelly: [4, 0], a_blowfish: [4, 0], a_whirlpool: [4, 0], a_ariel: [3, 0]};
+let recRain = true; try { recRain = localStorage.getItem('dsea-rain') !== '0'; } catch (e) {}
+const planIdx = id => PLAN.findIndex((p, j) => p.id === id && j > 0 && j < PLAN.length - 1);
+function recList() {
+  const E = schedule(), open = [], closed = [];
+  for (const c of D.CAT) {
+    if (!REC[c.id]) continue;
+    const idx = planIdx(c.id); if (idx > 0 && PLAN[idx].done) continue;
+    if (c.closed) { closed.push(c); continue; }
+    const [pop, outd] = REC[c.id], d = distTo(c.id), walk = d && !d.out ? d.m / WALK_MPM : null, e = idx > 0 ? E[idx] : null;
+    const fixed = !!(e && !e.skip && (PLAN[idx].k === 'dpa' || PLAN[idx].k === 'show') && mins(PLAN[idx].t) !== null);
+    let s = pop * 10;
+    if (walk !== null) s -= Math.min(walk, 25) * 1.2;   // closer first (each walking minute ≈ 1.2 points)
+    if (recRain && outd) s -= 12;                       // rain: indoor first
+    if (fixed) s -= 15;                                 // DPA / show time already booked
+    open.push({id: c.id, s, pop, outd, walk, idx, e, fixed});
+  }
+  open.sort((a, b) => b.s - a.s);
+  return {open, closed};
+}
+function recRows() {
+  const {open, closed} = recList();
+  let h = `<div class="ptools"><button type="button" class="ib${recRain ? ' on' : ''}" data-act="rrain" aria-pressed="${recRain}">☔ 비 오면 실내 먼저 · ${recRain ? '켜짐' : '꺼짐'}</button></div>`;
+  h += `<p class="note" style="margin:0 0 4px">아직 안 탄 어트랙션을 <b>인기</b>와 <b>내 위치에서 걷는 시간</b>${recRain ? ', <b>날씨(실외는 뒤로)</b>' : ''}로 순서를 매겼어요. DPA·쇼 시간이 정해진 곳은 이미 확보돼 있어서 조금 뒤로 보냈어요. 타고 나오면 <b>✓ 탔어요</b>를 누르세요.</p>`;
+  if (!me) h += '<p class="note" style="margin:0 0 4px">위의 "내 위치"를 켜면 가까운 곳이 위로 올라와요.</p>';
+  open.forEach((r, n) => {
+    const p = PLACES[r.id], st = Math.round(r.pop / 2);
+    let pl = '계획에 없음';
+    if (r.idx > 0) { const q = PLAN[r.idx]; pl = r.e.skip ? `계획 ${r.idx + 1}번 · 건너뜀` : r.fixed ? `계획 ${r.idx + 1}번 · ${q.k === 'dpa' ? 'DPA' : '쇼'} ${esc(q.t)}` : `계획 ${r.idx + 1}번 · ${hm(r.e.start)} 예상`; }
+    const tags = `<span class="stars" aria-label="인기 5점 중 ${st}점">${'★'.repeat(st)}${'☆'.repeat(5 - st)}</span>${r.outd ? `<span class="pill o">${recRain ? '🌧 ' : ''}실외</span>` : '<span class="pill">실내</span>'}<span class="pill g">보통 ${stayFor(r.id)}분</span>`;
+    h += `<div class="prow"><button type="button" class="row" data-id="${esc(r.id)}"><span class="tm rk">${n + 1}</span><span class="rc">${thumbImg(r.id)}<span class="rt"><span class="nm">${esc(p.name)}</span><small class="rtg">${tags}</small><small>${esc(p.area)} · ${pl}</small></span></span><span class="ds">${distLabel(r.id)}</span></button><button type="button" class="ck" data-act="ridden" data-id="${esc(r.id)}" aria-label="${esc(p.name)} 탔어요"><b>✓</b>탔어요</button></div>`;
+  });
+  if (!open.length) h += '<p class="note"><b>운영 중인 어트랙션을 다 탔어요! 🎉</b></p>';
+  if (closed.length) h += `<p class="note">운영 중지라 뺐어요: ${closed.map(c => esc(c.short) + ' (' + esc(c.closed) + ')').join(', ')}</p>`;
+  h += '<p class="note">인기 점수는 일반적인 평가를 바탕으로 한 대략값이고, "보통 N분"은 대기와 탑승을 합친 예상이에요. 실제 대기 시간은 디즈니 앱에서 확인하세요. 계획에 없던 곳에서 ✓ 탔어요를 누르면 내 계획에 완료로 들어가서, 다른 휴대폰에도 같이 맞춰져요.</p>';
+  return h;
+}
+function markRidden(id) {   // "rode it just now": it becomes the current step, the rest of the plan stays as it was (not skipped)
+  const i = planIdx(id), next = () => Math.min(Math.max(1, lastDone() + 1), PLAN.length - 1);
+  if (i > 0 && PLAN[i].done) return;
+  if (i > 0 && i === next()) { toggleDone(i); return; }
+  const item = i > 0 ? PLAN.splice(i, 1)[0] : {id, t: '', k: '', stay: stayFor(id), done: 0, note: '', label: ''};
+  item.done = Date.now();
+  const at = next(); PLAN.splice(at, 0, item);
+  planChanged(i > 0 ? `✓ ${PLACES[id].short} 탔어요 · 계획 ${at + 1}번으로 당겼어요. 나머지 순서는 그대로예요` : `✓ ${PLACES[id].short} 탔어요 · 내 계획 ${at + 1}번에 완료로 넣었어요`);
+}
 function renderList() {
   const had = sel; view = 'list'; sel = null; markSel(null);
   if (had && (mapFilter !== 'all' || (PLACES[had] && PLACES[had].kind === 'wc'))) refreshMarkers();
-  $('shtitle').textContent = tab === 'tl' ? (editing ? '내 계획 · 편집 중' : '내 계획 · 예상 시간') : '식당 · 눌러서 메뉴 보기';
-  let h = `<div class="tabs"><button type="button" data-tab="tl" aria-pressed="${tab === 'tl'}">내 계획</button><button type="button" data-tab="food" aria-pressed="${tab === 'food'}">식당 메뉴</button></div>`;
+  $('shtitle').textContent = tab === 'tl' ? (editing ? '내 계획 · 편집 중' : '내 계획 · 예상 시간') : tab === 'rec' ? '안 탄 어트랙션 · 추천 순' : '식당 · 눌러서 메뉴 보기';
+  let h = `<div class="tabs"><button type="button" data-tab="tl" aria-pressed="${tab === 'tl'}">내 계획</button><button type="button" data-tab="rec" aria-pressed="${tab === 'rec'}">안 탄 곳 추천</button><button type="button" data-tab="food" aria-pressed="${tab === 'food'}">식당 메뉴</button></div>`;
   if (tab === 'tl') h += planRows();
+  else if (tab === 'rec') h += recRows();
   else h += D.order.map(id => { const r = D.R[id]; return `<button type="button" class="row" data-id="${esc(id)}"><span class="dot" style="background:${id === '6' ? '#EA580C' : '#0F766E'}">${esc(r.badge)}</span><span><span class="nm">${esc(r.name)}</span><small>${esc(r.main)}</small></span><span class="ds">${distLabel(id)}</span></button>`; }).join('');
   h += `<p class="note">지도의 점선은 내 계획 순서대로 이은 동선이에요. 보라색 선은 내 위치에서 고른 곳까지 가는 길이에요. 회색 테두리 사진(또는 회색 점)은 계획에 없는 어트랙션이에요. 지도 오른쪽 위 '보기'에서 보일 장소를 고를 수 있어요. 계획은 이 휴대폰에 저장돼요.</p>`;
   if (DEBUG) h += `<pre id="dbg">${esc(window.__dbg || '')}</pre>`;
@@ -1137,7 +1193,7 @@ ${doneBtn}${goButtons(id)}<p class="main"><span>${E[0].implied ? '✓' : E[0].do
   const note = idx >= 0 && PLAN[idx].note ? `<p class="main">${esc(PLAN[idx].note)}</p>` : '';
   const closed = p.closed ? `<p class="note"><b>${esc(p.closed)}</b> (공식 사이트 12/8 기준)</p>` : '';
   return `<div class="ph">${badge}<div><h2>${esc(p.name)}</h2><div class="meta">${when}${dl}</div></div></div>${photoBlock(id)}${miss}${closed}
-${sched}${doneBtn}${goButtons(id)}${planButton(id)}${note}<div class="links" style="margin-top:8px"><a class="btn" href="${esc(gmapQ(p.q))}" ${ext}>구글 지도에서 방문자 사진 더 보기</a></div>`;
+${sched}${doneBtn}${idx < 0 && REC[id] && !p.closed ? `<button type="button" class="btn ok" data-act="ridden" data-id="${esc(id)}" style="width:100%;margin-top:8px">✓ 탔어요 (지금 시각으로 기록)</button>` : ''}${goButtons(id)}${planButton(id)}${note}<div class="links" style="margin-top:8px"><a class="btn" href="${esc(gmapQ(p.q))}" ${ext}>구글 지도에서 방문자 사진 더 보기</a></div>`;
 }
 function select(id, fromMap) {
   if (!PLACES[id]) return;
@@ -1327,6 +1383,8 @@ $('body').addEventListener('click', e => {
     if (act === 'edit') { editing = !editing; resetArm = 0; renderList(); }
     else if (act === 'pick') renderPicker();
     else if (act === 'done') toggleDone(i);
+    else if (act === 'ridden') markRidden(a.dataset.id);
+    else if (act === 'rrain') { recRain = !recRain; try { localStorage.setItem('dsea-rain', recRain ? '1' : '0'); } catch (err) {} renderList(); toast(recRain ? '실내 어트랙션을 먼저 보여 줘요.' : '날씨는 빼고 인기와 거리로만 정렬해요.'); }
     else if (act === 'sync') renderSync();
     else if (act === 'sstart') { room = newRoom(); lsSet('dsea-room', room); if (!planTs) { planTs = Date.now(); saveTs(); } publish(true); subscribe(); renderSync(); toast('동기화를 켰어요. 링크를 같이 가는 분에게 보내세요.', 3500); }
     else if (act === 'sshare') { const url = roomLink(); if (navigator.share) navigator.share({title: '디즈니씨 12/9 계획', text: '디즈니씨 계획 같이 보기 (열면 계획이 맞춰져요)', url}).catch(() => {}); else copyLink(url); }
