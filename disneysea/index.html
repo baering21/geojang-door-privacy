@@ -69,6 +69,20 @@ a{color:inherit}
 .vsel select{border:0;background:transparent;font:700 14px 'Noto Sans KR',sans-serif;color:#13212E;min-height:38px;max-width:10.5em}
 .wcbtn{min-height:40px;padding:0 12px;border-radius:10px;border:0;background:#fff;color:#13212E;font:800 13px 'Noto Sans KR',sans-serif;box-shadow:0 1px 6px rgba(0,0,0,.25)}
 .wcbtn.on{background:#1D4ED8;color:#fff}
+.ar{position:fixed;inset:0;z-index:5000;background:#0B1220;overflow:hidden}
+.ar[hidden]{display:none}
+.ar video,.ar canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.arhud{position:absolute;left:0;right:0;top:0;display:flex;gap:10px;align-items:flex-start;padding:calc(12px + env(safe-area-inset-top)) 14px 24px;background:linear-gradient(rgba(0,0,0,.65),rgba(0,0,0,0));color:#fff}
+#artop{flex:1;font:700 14px/1.4 'Noto Sans KR',sans-serif;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+#artop b{display:block;font:24px Jua,sans-serif}
+.arx{flex:none;min-height:44px;padding:0 14px;border-radius:12px;border:0;background:rgba(255,255,255,.94);color:#13212E;font:800 14px 'Noto Sans KR',sans-serif}
+.arbot{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:30px 16px calc(20px + env(safe-area-inset-bottom));background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.7));color:#fff;text-align:center}
+.arturn{width:86px;height:86px;border-radius:50%;background:rgba(124,58,237,.92);display:grid;place-items:center;box-shadow:0 4px 18px rgba(0,0,0,.45);border:3px solid #fff}
+.arturn svg{width:62px;height:62px;fill:#fff;transition:transform .12s linear}
+#armsg{margin:0;font:800 19px/1.35 'Noto Sans KR',sans-serif;text-shadow:0 1px 4px rgba(0,0,0,.7)}
+.arsub{margin:0;font:600 13px/1.45 'Noto Sans KR',sans-serif;opacity:.92;max-width:26em}
+.btn.arb{grid-column:1/-1;background:#13212E;color:#fff;border-color:transparent}
+.arib{background:#13212E;color:#fff;border-color:#13212E}
 .basebtn{min-height:40px;padding:0 12px;border-radius:10px;border:0;background:#fff;color:#13212E;font:800 14px 'Noto Sans KR',sans-serif;box-shadow:0 1px 6px rgba(0,0,0,.25);margin-top:10px!important}
 .sat .lbl{background:rgba(255,255,255,.92)}
 .syncbar{display:block;width:100%;min-height:40px;margin:0 0 6px;border-radius:10px;border:1px dashed #9CC3E6;background:#F2F8FD;color:#0E5E92;font-weight:800;font-size:14px}
@@ -168,11 +182,17 @@ a{color:inherit}
 <div id="map" role="application" aria-label="디즈니씨 지도"></div>
 <section class="sheet" id="sheet" aria-label="정보">
   <div class="grab" id="grab" role="button" tabindex="0" aria-label="정보창 올리기·내리기"><span></span></div>
-  <div class="rbar" id="rbar"><span id="rtext"></span><button type="button" class="ib" id="rclear">길 지우기</button></div>
+  <div class="rbar" id="rbar"><span id="rtext"></span><button type="button" class="ib arib" id="arbtn" aria-label="카메라로 길 안내">📷 카메라</button><button type="button" class="ib" id="rclear">길 지우기</button></div>
   <div class="sh"><div class="t" id="shtitle">시간표</div><button type="button" class="ib" id="allbtn">전체</button><button type="button" class="ib" id="minbtn" aria-expanded="true">접기</button></div>
   <div class="body" id="body"></div>
 </section>
 <div class="toast" id="toast" role="status"></div>
+<div class="ar" id="ar" hidden>
+  <video id="arv" playsinline muted autoplay></video>
+  <canvas id="arc" aria-hidden="true"></canvas>
+  <div class="arhud"><div id="artop" aria-live="polite"></div><button type="button" class="arx" id="arclose">✕ 닫기</button></div>
+  <div class="arbot"><div class="arturn" id="arturn" aria-hidden="true"><svg viewBox="-50 -50 100 100"><path d="M0-40L28 6H11V38H-11V6H-28Z"/></svg></div><p id="armsg"></p><p class="arsub" id="arsub"></p></div>
+</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
@@ -243,6 +263,7 @@ for (const id of D.order) { const r = D.R[id]; PLACES[id] = {kind: 'food', badge
 const POS = {}, MARK = {};
 let G = null;            // walking graph
 let SP = null;           // shortest paths from my position {dist, prev, src, at}
+let devBeta = null, meAccM = null;   // phone tilt (deg) and GPS accuracy (m), used by the camera guide
 let me = null, meMarker = null, meAcc = null, watchId = null, target = null, routeLine = null, planLayer = L.layerGroup().addTo(map), sel = null;
 
 // ---------- my plan (editable; saved on this phone) ----------
@@ -560,6 +581,7 @@ const showWalk = () => { $('walked').textContent = fmtM(walk.m); };
 showWalk();
 function onPos(p) {
   const la = p.coords.latitude, lo = p.coords.longitude, acc = p.coords.accuracy;
+  meAccM = acc;
   const first = !me;
   me = [la, lo];
   if (!meMarker) {
@@ -605,6 +627,7 @@ function setHeading(h, src) {
   if (!headRaf) headRaf = requestAnimationFrame(() => { headRaf = 0; applyHeading(); });
 }
 function onOrient(e) {
+  if (typeof e.beta === 'number') devBeta = e.beta;
   let h;
   if (typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0) h = e.webkitCompassHeading;
   else if ((e.absolute || e.type === 'deviceorientationabsolute') && typeof e.alpha === 'number') h = 360 - e.alpha;
@@ -672,6 +695,7 @@ function startLoc() {
 $('locbtn').addEventListener('click', startLoc);
 const fake = DEBUG && location.search.match(/me=([\d.]+),([\d.]+)/);
 if (fake) { watchId = -1; setTimeout(() => onPos({coords: {latitude: +fake[1], longitude: +fake[2], accuracy: 8}}), 800); }
+const fakeP = DEBUG && location.search.match(/pt=([\d.]+)/); if (fakeP) devBeta = 90 - +fakeP[1];
 const fakeH = DEBUG && location.search.match(/hd=([\d.]+)/);
 if (fakeH) { orientOn = true; setInterval(() => { lastCompass = Date.now(); setHeading(+fakeH[1], 'compass'); }, 500); }
 
@@ -716,6 +740,136 @@ function navTo(id) {
   if (me && routeLine) fitTo(routeLine.getBounds());
 }
 $('rclear').addEventListener('click', () => { target = null; drawRoute(); });
+
+// ---------- camera guide: arrows drawn on the floor in the camera view ----------
+// Uses GPS + compass + phone tilt and the park's walking-path data (no image recognition).
+let arOn = false, arStream = null, arRaf = 0, arLock = null;
+const AR_VFOV = 62, CAM_H = 1.4;
+const arSet = (id, html) => { const el = $(id); if (el && el.__h !== html) { el.innerHTML = html; el.__h = html; } };
+function routeAhead() {
+  if (!routeLine || !me) return null;
+  const ll = routeLine.getLatLngs(); if (ll.length < 2) return null;
+  const kx = 111320 * Math.cos(toRad(me[0])), ky = 110940;
+  const P = ll.map(p => [(p.lng - me[1]) * kx, (p.lat - me[0]) * ky]);
+  let bi = 0, bt = 0, bd = Infinity;
+  for (let i = 0; i < P.length - 1; i++) {
+    const [ax, ay] = P[i], [bx, by] = P[i + 1], vx = bx - ax, vy = by - ay, L2 = vx * vx + vy * vy;
+    let t = L2 ? -(ax * vx + ay * vy) / L2 : 0; t = Math.max(0, Math.min(1, t));
+    const px = ax + t * vx, py = ay + t * vy, d = px * px + py * py;
+    if (d < bd) { bd = d; bi = i; bt = t; }
+  }
+  const pts = [[P[bi][0] + bt * (P[bi + 1][0] - P[bi][0]), P[bi][1] + bt * (P[bi + 1][1] - P[bi][1])]];
+  let ahead = 0, total = 0;
+  for (let i = bi + 1; i < P.length; i++) {
+    const pr = i === bi + 1 ? pts[0] : P[i - 1], l = Math.hypot(P[i][0] - pr[0], P[i][1] - pr[1]);
+    total += l;
+    if (ahead < 70 && l > 0.05) { pts.push(P[i]); ahead += l; }
+  }
+  if (pts.length < 2) return null;
+  return {pts, left: total, off: Math.sqrt(bd)};
+}
+function sampler(pts) {
+  const seg = []; let tot = 0;
+  for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(l); tot += l; }
+  return {tot, at(s) {
+    let i = 0; while (i < seg.length - 1 && s > seg[i]) { s -= seg[i]; i++; }
+    const a = pts[i], b = pts[i + 1] || a, l = seg[i] || 1, t = Math.max(0, Math.min(1, s / l));
+    return {p: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], d: [(b[0] - a[0]) / l, (b[1] - a[1]) / l]};
+  }};
+}
+function arProj(e, n, hd, pitch, W, H) {   // ground point (east, north metres from me) -> screen
+  const h = toRad(hd), fwd = n * Math.cos(h) + e * Math.sin(h), rgt = e * Math.cos(h) - n * Math.sin(h);
+  const th = toRad(pitch), yc = -CAM_H * Math.cos(th) + fwd * Math.sin(th), zc = CAM_H * Math.sin(th) + fwd * Math.cos(th);
+  if (zc < 0.4) return null;
+  const f = (H / 2) / Math.tan(toRad(AR_VFOV / 2));
+  return [W / 2 + f * rgt / zc, H / 2 - f * yc / zc, zc];
+}
+function arFrame(ts) {
+  if (!arOn) return;
+  arRaf = requestAnimationFrame(arFrame);
+  const c = $('arc'), W = c.clientWidth, H = c.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+  if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+  const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const p = target && PLACES[target];
+  const turnEl = $('arturn');
+  const say = (msg, sub, ang) => { arSet('armsg', msg); arSet('arsub', sub || ''); if (ang === null || ang === undefined) turnEl.style.visibility = 'hidden'; else { turnEl.style.visibility = 'visible'; turnEl.firstChild.style.transform = `rotate(${ang}deg)`; } };
+  const acc = meAccM ? ` · GPS ±${Math.round(meAccM)}m` : '';
+  if (!p) { arSet('artop', '<b>갈 곳을 먼저 고르세요</b>'); say('목록에서 장소를 누르고 "카메라로 길 안내"를 눌러 주세요.'); return; }
+  if (!me) { arSet('artop', `<b>${esc(p.short)}</b>위치를 찾는 중…`); say('하늘이 보이는 곳에서 잠시 기다려 주세요.'); return; }
+  const r = routeAhead();
+  if (!r) { const d = distTo(target); arSet('artop', `<b>${esc(p.short)}</b>${d && d.out ? '지금 파크 밖이에요' : '길을 계산하는 중…'}${acc}`); say(d && d.out ? '파크 밖에서는 구글 지도 길찾기를 써 주세요.' : '길 데이터를 불러오는 중이에요.'); return; }
+  arSet('artop', `<b>${esc(p.short)}</b>남은 거리 ${fmtM(r.left)} · ${fmtT(r.left)}${acc}`);
+  if (r.left < 12) { say('🎉 도착했어요!', `${esc(p.short)} 바로 근처예요. 주변 안내판을 확인하세요.`, null); return; }
+  if (heading === null) { say('방향을 읽는 중이에요.', '휴대폰을 들고 공중에 8자를 한 번 그려 주세요. 방향이 틀리면 지도에서 파란 점을 눌러 맞출 수 있어요.', null); return; }
+  const pitch = devBeta === null ? 30 : Math.max(-10, Math.min(80, 90 - devBeta));
+  const S = sampler(r.pts), far = Math.min(S.tot, 45);
+  // where does the path go about 8 m ahead?
+  const look = S.at(Math.min(8, S.tot)).p, hR = toRad(heading);
+  const lf = look[1] * Math.cos(hR) + look[0] * Math.sin(hR), lr = look[0] * Math.cos(hR) - look[1] * Math.sin(hR);
+  const ang = Math.atan2(lr, lf) * 180 / Math.PI, aa = Math.abs(ang);
+  // floor ribbon
+  const L = [], R = [];
+  for (let s = 0.6; s <= far; s += 0.5) {
+    const {p: q, d} = S.at(s), nx = -d[1], ny = d[0];
+    const a = arProj(q[0] + nx * 0.55, q[1] + ny * 0.55, heading, pitch, W, H), b = arProj(q[0] - nx * 0.55, q[1] - ny * 0.55, heading, pitch, W, H);
+    if (!a || !b) { if (L.length) break; else continue; }
+    L.push(a); R.push(b);
+  }
+  if (L.length > 1) {
+    const grad = g.createLinearGradient(0, L[0][1], 0, L[L.length - 1][1]);
+    grad.addColorStop(0, 'rgba(124,58,237,.55)'); grad.addColorStop(1, 'rgba(124,58,237,.05)');
+    g.beginPath(); g.moveTo(L[0][0], L[0][1]); for (const q of L) g.lineTo(q[0], q[1]); for (let i = R.length - 1; i >= 0; i--) g.lineTo(R[i][0], R[i][1]); g.closePath();
+    g.fillStyle = grad; g.fill();
+    // moving chevrons
+    const ph = (ts / 1000 * 1.4) % 2;
+    for (let s = 1.2 + ph; s < far - 0.5; s += 2) {
+      const {p: q, d} = S.at(s), nx = -d[1], ny = d[0];
+      const pts = [[q[0] + d[0] * 0.55, q[1] + d[1] * 0.55], [q[0] + nx * 0.5 - d[0] * 0.15, q[1] + ny * 0.5 - d[1] * 0.15], [q[0] + d[0] * 0.15, q[1] + d[1] * 0.15], [q[0] - nx * 0.5 - d[0] * 0.15, q[1] - ny * 0.5 - d[1] * 0.15]]
+        .map(z => arProj(z[0], z[1], heading, pitch, W, H));
+      if (pts.some(z => !z)) continue;
+      const alpha = Math.max(0.15, Math.min(0.95, 1.1 - s / far));
+      g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); g.lineTo(pts[1][0], pts[1][1]); g.lineTo(pts[2][0], pts[2][1]); g.lineTo(pts[3][0], pts[3][1]); g.closePath();
+      g.fillStyle = `rgba(255,255,255,${alpha})`; g.fill(); g.lineWidth = 2; g.strokeStyle = `rgba(91,33,182,${alpha})`; g.stroke();
+    }
+  }
+  // destination pin if it is close and in view
+  const dest = r.pts[r.pts.length - 1];
+  if (r.left < 60) { const z = arProj(dest[0], dest[1], heading, pitch, W, H); if (z) { const sz = Math.max(18, Math.min(60, 160 / z[2])); g.fillStyle = '#EA580C'; g.beginPath(); g.arc(z[0], z[1] - sz, sz / 2, 0, Math.PI * 2); g.fill(); g.fillRect(z[0] - 2, z[1] - sz, 4, sz); } }
+  let msg, sub = '';
+  if (r.off > 25) { msg = '경로에서 벗어났어요'; sub = '파란 화살표 쪽으로 가면 길을 다시 찾아요.'; }
+  else if (aa < 25) msg = '앞으로 쭉 가세요';
+  else if (aa < 110) msg = ang < 0 ? '왼쪽으로 가세요' : '오른쪽으로 가세요';
+  else msg = '뒤로 돌아서 가세요';
+  if (!sub) sub = L.length > 1 ? '바닥의 보라색 화살표를 따라가세요.' : (pitch < 12 ? '휴대폰을 조금 아래로 기울이면 바닥 화살표가 보여요.' : '아래 큰 화살표 방향으로 몸을 돌려 보세요.');
+  say(msg, sub, ang);
+}
+async function openAR(id) {
+  if (id && id !== target) navTo(id);
+  else if (!target && sel) navTo(sel);
+  if (!target) { toast('먼저 갈 곳을 고르세요.'); return; }
+  startOrient(true);
+  if (watchId === null) startLoc();
+  arOn = true; $('ar').hidden = false; $('arturn').style.visibility = 'hidden';
+  try { if (navigator.wakeLock) arLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+  cancelAnimationFrame(arRaf); arRaf = requestAnimationFrame(arFrame);
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no camera api');
+    arStream = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: 'environment'}, width: {ideal: 1280}, height: {ideal: 720}}, audio: false});
+    if (!arOn) { arStream.getTracks().forEach(t => t.stop()); arStream = null; return; }
+    const v = $('arv'); v.srcObject = arStream; try { await v.play(); } catch (e) {}
+  } catch (e) {
+    toast('카메라를 켤 수 없어요. 브라우저에서 카메라를 허용해 주세요. 화살표 안내는 계속 보여요.', 5000);
+  }
+}
+function closeAR() {
+  arOn = false; cancelAnimationFrame(arRaf);
+  if (arStream) { arStream.getTracks().forEach(t => t.stop()); arStream = null; }
+  try { if (arLock) arLock.release(); } catch (e) {} arLock = null;
+  $('arv').srcObject = null; $('ar').hidden = true;
+}
+$('arclose').addEventListener('click', closeAR);
+$('arbtn').addEventListener('click', () => openAR(target));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && arOn) closeAR(); });
 
 // ---------- sheet ----------
 let view = 'list', tab = 'tl', editing = false, resetArm = 0;
@@ -827,7 +981,7 @@ function removeAt(i) { if (i <= 0 || i >= PLAN.length - 1) return; const p = PLA
 function movePlan(i, d) { const j = i + d; if (i <= 0 || j <= 0 || i >= PLAN.length - 1 || j >= PLAN.length - 1) return; [PLAN[i], PLAN[j]] = [PLAN[j], PLAN[i]]; planChanged(); }
 function goButtons(id) {
   const p = PLACES[id];
-  return `<div class="links"><button type="button" class="btn go" data-nav="${esc(id)}">지도에서 길 안내</button><a class="btn" href="${esc(gdirQ(p.q))}" ${ext}>구글 지도 길찾기</a></div>`;
+  return `<div class="links"><button type="button" class="btn go" data-nav="${esc(id)}">지도에서 길 안내</button><a class="btn" href="${esc(gdirQ(p.q))}" ${ext}>구글 지도 길찾기</a><button type="button" class="btn arb" data-ar="${esc(id)}">📷 카메라로 길 안내 (바닥 화살표)</button></div>`;
 }
 function planButton(id) {
   if (id === 's1') return '';
@@ -1087,6 +1241,7 @@ $('body').addEventListener('click', e => {
     return;
   }
   const ad = e.target.closest('[data-add]'); if (ad) { if (!ad.disabled) addToPlan(ad.dataset.add); return; }
+  const ab = e.target.closest('[data-ar]'); if (ab) { openAR(ab.dataset.ar); return; }
   const n = e.target.closest('[data-nav]'); if (n) { navTo(n.dataset.nav); openSheet(false); return; }
   const r = e.target.closest('button.row'); if (r) select(r.dataset.id);
 });
