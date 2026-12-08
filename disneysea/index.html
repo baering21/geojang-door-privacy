@@ -39,6 +39,10 @@ a{color:inherit}
 .ib.on{background:#13212E;color:#fff;border-color:#13212E}
 .ib.add,.btn.add{background:#E6F6F0;border-color:#B7E4D4;color:#0F766E}
 .row.ed{cursor:default}
+.syncbar{display:block;width:100%;min-height:40px;margin:0 0 6px;border-radius:10px;border:1px dashed #9CC3E6;background:#F2F8FD;color:#0E5E92;font-weight:800;font-size:14px}
+.syncbar.on{border-style:solid;border-color:#B7E4D4;background:#E6F6F0;color:#0F766E}
+.syncbar.off{border-style:solid;border-color:#F3B8B8;background:#FDF0F0;color:#B91C1C}
+.lnk{width:100%;font:600 13px 'Noto Sans KR',sans-serif;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:#13212E}
 .prow{display:flex;align-items:stretch;border-bottom:1px solid var(--line)}
 .prow .row{border-bottom:0;flex:1;min-width:0}
 .prow.dn .row{opacity:.55}
@@ -644,7 +648,7 @@ function timeCell(i, e) {
 }
 function planRows() {
   const E = schedule(), cols = planColors(E), last = PLAN.length - 1;
-  let h = `<div class="ptools"><button type="button" class="ib${editing ? ' on' : ''}" data-act="edit">${editing ? '편집 끝내기' : '순서·시간 편집'}</button><button type="button" class="ib add" data-act="pick">+ 어트랙션 추가</button></div>`;
+  let h = syncBar() + `<div class="ptools"><button type="button" class="ib${editing ? ' on' : ''}" data-act="edit">${editing ? '편집 끝내기' : '순서·시간 편집'}</button><button type="button" class="ib add" data-act="pick">+ 어트랙션 추가</button></div>`;
   if (editing) h += '<p class="note" style="margin:0 0 4px">▲▼로 순서를 바꾸고 ✕로 빼요. <b>시작 고정</b>에 DPA·쇼 시간을 15:30처럼 넣으면 그 시간에 맞춰 계산해요. 비우면 자동이에요. <b>머무는 시간</b>은 대기+탑승 예상이에요.</p>';
   else h += '<p class="note" style="margin:0 0 4px">타고 나오면 오른쪽 <b>✓ 탔어요</b>를 누르세요. 그 시각부터 남은 일정의 도착 시간을 다시 계산해요.</p>';
   PLAN.forEach((p, i) => {
@@ -696,7 +700,8 @@ function renderPicker() {
   applySheet('max');
 }
 function planChanged(msg) {
-  savePlan(); drawPlan(); refreshMarkers();
+  savePlan(); planTs = Date.now(); saveTs(); publish();
+  drawPlan(); refreshMarkers();
   if (view === 'list') renderList();
   else if (view === 'detail' && sel) $('body').innerHTML = detailHTML(sel);
   if (msg) toast(msg, 3600);
@@ -795,14 +800,13 @@ const nextUp = {min: 'mid', mid: 'max', max: 'mid'};
 $('minbtn').addEventListener('click', () => applySheet(sheetState === 'min' ? 'mid' : 'min'));
 function dragStart(e) {
   if (innerWidth >= 900 || e.button > 0 || e.target.closest('.ib')) return;
-  drag = {y: e.clientY, h: $('sheet').offsetHeight, t: Date.now(), moved: false, grab: !!e.target.closest('#grab'), el: e.currentTarget};
-  try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
+  drag = {y: e.clientY, h: $('sheet').offsetHeight, t: Date.now(), moved: false, grab: !!e.target.closest('#grab'), el: e.currentTarget, pid: e.pointerId};
 }
 function dragMove(e) {
   if (!drag) return;
   const dy = drag.y - e.clientY;
   if (!drag.moved && Math.abs(dy) < 6) return;
-  if (!drag.moved) { drag.moved = true; $('sheet').classList.add('drag'); }
+  if (!drag.moved) { drag.moved = true; $('sheet').classList.add('drag'); try { drag.el.setPointerCapture(drag.pid); } catch (err) {} }   // capture only once it is a drag, so taps still reach buttons
   const H = sheetHeights();
   $('sheet').style.height = Math.max(H.min, Math.min(H.max, drag.h + dy)) + 'px';
   e.preventDefault();
@@ -835,6 +839,114 @@ $('grab').addEventListener('keydown', e => {
 addEventListener('resize', () => applySheet());
 $('shtitle').addEventListener('click', () => { if (Date.now() - justDragged < 400) return; if (view !== 'list') renderList(); });
 $('allbtn').addEventListener('click', () => { const ll = Object.values(POS); if (ll.length) fitTo(L.latLngBounds(ll), 18); });
+// ---------- sync between phones (free ntfy.sh relay; the room code in the link is the key) ----------
+const NTFY = 'https://ntfy.sh/';
+const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { if (v === '' || v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} };
+const devQ = DEBUG && (location.search.match(/[?&]dev=([a-z0-9]+)/) || [])[1];
+const myId = devQ || lsGet('dsea-dev') || (() => { const v = Math.random().toString(36).slice(2, 10); lsSet('dsea-dev', v); return v; })();
+let room = lsGet('dsea-room') || '', planTs = +lsGet('dsea-plan-ts') || 0;
+let es = null, pubT = 0, syncOk = false, syncLast = 0, joinedNow = false;
+const saveTs = () => lsSet('dsea-plan-ts', String(planTs));
+const topic = () => 'dsea-' + room;
+const roomLink = () => location.origin + location.pathname + '?room=' + room;
+function newRoom() { const a = new Uint8Array(14); crypto.getRandomValues(a); return Array.from(a, b => (b % 36).toString(36)).join(''); }
+const packPlan = () => JSON.stringify({v: 1, ts: planTs, by: myId, p: PLAN.map(x => [x.id, x.t || '', x.k || '', x.stay || 0, x.done || 0])});
+function unpackPlan(p) {
+  const def = defaultPlan(), n = p.length;
+  return p.map((a, i) => {
+    const d = i === 0 ? def[0] : i === n - 1 ? def[def.length - 1] : def.find((y, j) => y.id === a[0] && j > 0 && j < def.length - 1);
+    return {id: a[0], t: a[1], k: a[2], stay: a[3], done: a[4], note: d ? d.note : '', label: d ? d.label : ''};
+  });
+}
+function validPack(d) { return d && d.v === 1 && Array.isArray(d.p) && d.p.length >= 2 && d.p.every(a => Array.isArray(a) && PLACES[a[0]]) && d.p[0][0] === 's1' && d.p[d.p.length - 1][0] === 's1'; }
+function applyRemote(d) {
+  if (!validPack(d)) return false;
+  syncLast = Date.now();
+  if (d.by === myId || !(d.ts > planTs)) return false;
+  PLAN = fixPlan(unpackPlan(d.p)); planTs = d.ts;
+  savePlan(); saveTs(); drawPlan(); refreshMarkers();
+  const a = document.activeElement, typing = a && a.matches && a.matches('.tin, .tdn');
+  if (!typing) { if (view === 'list') renderList(); else if (view === 'detail' && sel) $('body').innerHTML = detailHTML(sel); }
+  return true;
+}
+function syncBadge() {
+  const b = document.querySelector('.syncbar'); if (b) b.outerHTML = syncBar();
+  const t = $('syst'); if (t) t.innerHTML = syncStatus();
+}
+const syncStatus = () => !room ? '' : (syncOk ? `<span class="okc">● 연결됨</span>${syncLast ? ` · ${hm(new Date(syncLast).getHours() * 60 + new Date(syncLast).getMinutes())}에 맞춤` : ''}` : '<span class="warn">● 연결 안 됨 · 인터넷이 되면 자동으로 다시 맞춰요</span>');
+const syncBar = () => `<button type="button" class="syncbar${room ? (syncOk ? ' on' : ' off') : ''}" data-act="sync">${room ? (syncOk ? '🔗 다른 휴대폰과 동기화 중' : '🔗 동기화 연결 끊김 · 눌러서 확인') : '🔗 다른 휴대폰과 계획 같이 보기'}</button>`;
+function publish(now) {
+  if (!room) return;
+  clearTimeout(pubT);
+  pubT = setTimeout(() => {
+    fetch(NTFY + topic(), {method: 'POST', body: packPlan()})
+      .then(r => { syncOk = r.ok; if (r.ok) syncLast = Date.now(); else if (r.status === 429) toast('동기화 요청이 너무 많아요. 잠시 뒤 다시 맞춰요.'); syncBadge(); })
+      .catch(() => { syncOk = false; syncBadge(); });
+  }, now ? 0 : 800);
+}
+function pollRoom(manual) {
+  if (!room) return Promise.resolve();
+  return fetch(NTFY + topic() + '/json?poll=1&since=all').then(r => r.ok ? r.text() : Promise.reject(r.status)).then(txt => {
+    syncOk = true; syncLast = Date.now();
+    let best = null;
+    for (const line of txt.split('\n')) { try { const m = JSON.parse(line); if (m.event === 'message' && m.message) { const d = JSON.parse(m.message); if (validPack(d) && (!best || d.ts > best.ts)) best = d; } } catch (e) {} }
+    const got = best ? applyRemote(best) : false;
+    if (got) toast(joinedNow ? '같이 보는 계획을 받았어요.' : '다른 휴대폰에서 바꾼 내용을 받았어요.', 3000);
+    else if (manual) toast('이미 같은 계획이에요.');
+    joinedNow = false;
+    if (!best || best.ts < planTs) publish(true);   // room is empty, expired (relay keeps 12 h) or older than this phone
+    syncBadge();
+  }).catch(() => { syncOk = false; syncBadge(); if (manual) toast('동기화 서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.', 3500); });
+}
+function subscribe() {
+  if (es) { es.close(); es = null; }
+  if (!room || !window.EventSource) return;
+  es = new EventSource(NTFY + topic() + '/sse');
+  es.onopen = () => { syncOk = true; syncBadge(); };
+  es.onmessage = e => { try { const m = JSON.parse(e.data); if (m.event === 'message' && applyRemote(JSON.parse(m.message))) { toast('다른 휴대폰에서 바꾼 내용을 받았어요.', 3000); syncBadge(); } } catch (x) {} };
+  es.onerror = () => { if (es && es.readyState === 2) { syncOk = false; syncBadge(); } };
+}
+function startSync() {
+  const q = (location.search.match(/[?&]room=([a-z0-9]{8,32})/) || [])[1];
+  if (q) {
+    if (q !== room) { room = q; lsSet('dsea-room', room); planTs = 0; saveTs(); joinedNow = true; }
+    try { const u = new URL(location.href); u.searchParams.delete('room'); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) {}
+  }
+  if (!room) return;
+  pollRoom(); subscribe();
+  setInterval(() => { if (room && document.visibilityState === 'visible' && (!es || es.readyState !== 1)) pollRoom(); }, 30000);
+  document.addEventListener('visibilitychange', () => { if (room && document.visibilityState === 'visible') { pollRoom(); if (!es || es.readyState === 2) subscribe(); } });
+}
+function renderSync() {
+  view = 'sync'; sel = null; markSel(null);
+  $('shtitle').textContent = '← 목록으로';
+  let h = '<h2 style="margin:2px 0 6px">다른 휴대폰과 계획 같이 보기</h2>';
+  if (!room) {
+    h += `<p class="main">켜면 <b>순서·시간·탔어요 기록</b>이 링크를 연 다른 휴대폰과 실시간으로 맞춰져요. 어느 휴대폰에서 바꿔도 양쪽에 같이 바뀌어요.</p>
+<button type="button" class="btn ok" data-act="sstart" style="width:100%;margin-top:8px">동기화 시작하고 링크 만들기</button>
+<p class="note">지금 이 휴대폰의 계획이 기준이 돼요. 위치, 방향 보정, 오늘 걸음은 휴대폰마다 따로예요.</p>`;
+  } else {
+    h += `<p class="main" id="syst">${syncStatus()}</p>
+<p class="sec">다른 휴대폰에서 이 링크를 여세요</p>
+<input class="lnk" readonly value="${esc(roomLink())}" aria-label="동기화 링크">
+<div class="links" style="margin-top:6px"><button type="button" class="btn ok" data-act="sshare">카톡 등으로 보내기</button><button type="button" class="btn" data-act="scopy">링크 복사</button></div>
+<p class="note">링크를 열면 그 휴대폰의 계획이 이 계획으로 바뀌고, 그다음부터는 서로 실시간으로 맞춰져요.</p>
+<button type="button" class="btn" data-act="spoll" style="width:100%;margin-top:10px">지금 다시 맞추기</button>
+<button type="button" class="btn" data-act="sstop" style="width:100%;margin-top:8px">${syncStopArm ? '한 번 더 누르면 이 휴대폰만 동기화를 꺼요' : '이 휴대폰 동기화 끄기'}</button>`;
+  }
+  h += '<p class="note">계획 내용은 무료 중계 서버(ntfy.sh)를 거쳐 전달돼요. 링크를 아는 사람은 계획을 보고 바꿀 수 있으니 같이 가는 분에게만 보내세요. 이름이나 위치는 보내지 않아요.</p>';
+  $('body').innerHTML = h; $('body').scrollTop = 0;
+  openSheet(true);
+}
+let syncStopArm = 0;
+function copyLink(url) {
+  const done = () => toast('링크를 복사했어요. 카톡에 붙여 넣어 보내세요.', 3000);
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done).catch(() => selLink());
+  else selLink();
+}
+function selLink() { const i = document.querySelector('.lnk'); if (i) { i.focus(); i.select(); toast('링크를 길게 눌러 복사해 주세요.', 3000); } }
+
 $('body').addEventListener('click', e => {
   const t = e.target.closest('[data-tab]'); if (t) { tab = t.dataset.tab; renderList(); return; }
   const a = e.target.closest('[data-act]');
@@ -843,6 +955,15 @@ $('body').addEventListener('click', e => {
     if (act === 'edit') { editing = !editing; resetArm = 0; renderList(); }
     else if (act === 'pick') renderPicker();
     else if (act === 'done') toggleDone(i);
+    else if (act === 'sync') renderSync();
+    else if (act === 'sstart') { room = newRoom(); lsSet('dsea-room', room); if (!planTs) { planTs = Date.now(); saveTs(); } publish(true); subscribe(); renderSync(); toast('동기화를 켰어요. 링크를 같이 가는 분에게 보내세요.', 3500); }
+    else if (act === 'sshare') { const url = roomLink(); if (navigator.share) navigator.share({title: '디즈니씨 12/9 계획', text: '디즈니씨 계획 같이 보기 (열면 계획이 맞춰져요)', url}).catch(() => {}); else copyLink(url); }
+    else if (act === 'scopy') copyLink(roomLink());
+    else if (act === 'spoll') pollRoom(true);
+    else if (act === 'sstop') {
+      if (!syncStopArm) { syncStopArm = 1; renderSync(); setTimeout(() => { if (syncStopArm) { syncStopArm = 0; if (view === 'sync') renderSync(); } }, 4000); }
+      else { syncStopArm = 0; if (es) { es.close(); es = null; } room = ''; lsSet('dsea-room', ''); syncOk = false; renderSync(); toast('이 휴대폰의 동기화를 껐어요. 계획은 그대로 남아 있어요.', 3500); }
+    }
     else if (act === 'hcalib') { if (!me) { toast('먼저 "내 위치"를 켜 주세요.'); return; } calib = true; map.getContainer().classList.add('calib'); openSheet(false); toast('정면에 보이는 장소를 지도에서 누르세요.', 5000); }
     else if (act === 'hrot') { if (headSrc !== 'compass') { toast('나침반 신호가 있을 때만 돌릴 수 있어요.'); return; } headOff += +a.dataset.d; if (headOff > 180) headOff -= 360; if (headOff < -180) headOff += 360; saveOff(); applyHeading(); }
     else if (act === 'hzero') { headOff = 0; saveOff(); applyHeading(); toast('보정을 지웠어요.'); }
@@ -955,6 +1076,7 @@ applySheet('mid');
 for (const [id, ll] of Object.entries(FALLBACK)) POS[id] = ll;
 refreshMarkers();
 fitTo(L.latLngBounds(Object.values(POS)), 18);
+startSync();
 loadGraph().then(g => {
   if (!g) { toast('길 데이터를 못 받았어요. 위치 표시와 구글 지도 길찾기는 쓸 수 있어요.', 5000); return; }
   G = g;
