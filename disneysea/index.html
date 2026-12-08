@@ -353,7 +353,7 @@ const ViewCtl = L.Control.extend({options: {position: 'topright'}, onAdd() {
     refreshMarkers();
     if (showWC) {
       let best = null; for (const w of WCS) { const d = distTo(w.id); if (d && !d.out && (!best || d.m < best.m)) best = {id: w.id, m: d.m}; }
-      toast(best ? `가장 가까운 화장실은 ${fmtM(best.m)} · ${fmtT(best.m)}예요. WC 표시를 누르면 길 안내가 돼요.` : `화장실 ${WCS.length}곳을 표시했어요. WC 표시를 누르면 길 안내가 돼요.`, 4500);
+      toast(best ? `가장 가까운 화장실까지 ${fmtM(best.m)}, ${fmtT(best.m)} 걸려요. WC 표시를 누르면 길 안내가 돼요.` : `화장실 ${WCS.length}곳을 표시했어요. WC 표시를 누르면 길 안내가 돼요.`, 4500);
     }
   });
   return box;
@@ -779,7 +779,7 @@ function renderList() {
   let h = `<div class="tabs"><button type="button" data-tab="tl" aria-pressed="${tab === 'tl'}">내 계획</button><button type="button" data-tab="food" aria-pressed="${tab === 'food'}">식당 메뉴</button></div>`;
   if (tab === 'tl') h += planRows();
   else h += D.order.map(id => { const r = D.R[id]; return `<button type="button" class="row" data-id="${esc(id)}"><span class="dot" style="background:${id === '6' ? '#EA580C' : '#0F766E'}">${esc(r.badge)}</span><span><span class="nm">${esc(r.name)}</span><small>${esc(r.main)}</small></span><span class="ds">${distLabel(id)}</span></button>`; }).join('');
-  h += `<p class="note">지도의 점선은 내 계획 순서대로 이은 동선이에요. 보라색 선은 내 위치에서 고른 곳까지 가는 길이에요. 회색 점은 계획에 없는 어트랙션이에요. 계획은 이 휴대폰에 저장돼요.</p>`;
+  h += `<p class="note">지도의 점선은 내 계획 순서대로 이은 동선이에요. 보라색 선은 내 위치에서 고른 곳까지 가는 길이에요. 회색 테두리 사진(또는 회색 점)은 계획에 없는 어트랙션이에요. 지도 오른쪽 위 '보기'에서 보일 장소를 고를 수 있어요. 계획은 이 휴대폰에 저장돼요.</p>`;
   if (DEBUG) h += `<pre id="dbg">${esc(window.__dbg || '')}</pre>`;
   $('body').innerHTML = h;
 }
