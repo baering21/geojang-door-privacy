@@ -32,17 +32,20 @@ a{color:inherit}
 .lbl::before{display:none}
 .zlow .lbl{display:none}
 .me{width:18px;height:18px;border-radius:50%;background:#2563EB;border:3px solid #fff;box-shadow:0 0 0 6px rgba(37,99,235,.25)}
-.sheet{position:fixed;z-index:1001;left:0;right:0;bottom:0;max-height:52vh;display:flex;flex-direction:column;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -4px 22px rgba(0,0,0,.2);padding-bottom:env(safe-area-inset-bottom)}
-.sheet.min .body{display:none}
-@media(min-width:900px){.sheet{left:auto;right:14px;bottom:14px;top:calc(var(--top) + 14px);width:410px;max-height:none;border-radius:18px}}
-.sh{display:flex;align-items:center;gap:8px;padding:8px 10px 8px 14px;border-bottom:1px solid var(--line)}
+.sheet{position:fixed;z-index:1001;left:0;right:0;bottom:0;height:46vh;display:flex;flex-direction:column;overflow:hidden;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -4px 22px rgba(0,0,0,.2);padding-bottom:env(safe-area-inset-bottom);transition:height .22s ease}
+.sheet.drag{transition:none}
+.grab{flex:none;height:22px;display:grid;place-items:center;cursor:grab;touch-action:none}
+.grab span{width:46px;height:5px;border-radius:3px;background:#CFC7B6}
+.grab:focus-visible{outline:3px solid #2563EB;outline-offset:-3px}
+@media(min-width:900px){.sheet{left:auto;right:14px;bottom:14px;top:calc(var(--top) + 14px);width:410px;height:auto!important;border-radius:18px;transition:none}.grab{display:none}}
+.sh{flex:none;display:flex;align-items:center;gap:8px;padding:2px 10px 8px 14px;border-bottom:1px solid var(--line);touch-action:none}
 .sh .t{flex:1;font-weight:800;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ib{min-height:40px;min-width:40px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--chip);font-weight:700;font-size:14px}
-.rbar{display:none;align-items:center;gap:8px;padding:8px 14px;background:#F3EEFF;border-bottom:1px solid #E2D8FB;font-size:14px}
+.rbar{flex:none;display:none;align-items:center;gap:8px;padding:8px 14px;background:#F3EEFF;border-bottom:1px solid #E2D8FB;font-size:14px}
 .rbar.show{display:flex}
 .rbar span{flex:1}
 .rbar b{color:var(--me)}
-.body{overflow:auto;padding:10px 14px 16px;-webkit-overflow-scrolling:touch}
+.body{flex:1 1 auto;min-height:0;overflow:auto;padding:10px 14px 16px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .tabs{display:flex;gap:6px;margin-bottom:8px}
 .tabs button{flex:1;min-height:40px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:800}
 .tabs button[aria-pressed=true]{background:var(--sea);color:#fff;border-color:var(--sea)}
@@ -86,6 +89,7 @@ a{color:inherit}
 </header>
 <div id="map" role="application" aria-label="디즈니씨 지도"></div>
 <section class="sheet" id="sheet" aria-label="정보">
+  <div class="grab" id="grab" role="button" tabindex="0" aria-label="정보창 올리기·내리기"><span></span></div>
   <div class="rbar" id="rbar"><span id="rtext"></span><button type="button" class="ib" id="rclear">길 지우기</button></div>
   <div class="sh"><div class="t" id="shtitle">시간표</div><button type="button" class="ib" id="allbtn">전체</button><button type="button" class="ib" id="minbtn" aria-expanded="true">접기</button></div>
   <div class="body" id="body"></div>
@@ -124,7 +128,7 @@ map.on('zoomend', zoomCls); zoomCls();
 
 function pads() {
   const sh = $('sheet'), wide = innerWidth >= 900;
-  const h = sh.classList.contains('min') ? sh.querySelector('.sh').offsetHeight : sh.offsetHeight;
+  const h = sh.offsetHeight;
   return wide ? {paddingTopLeft: [30, 30], paddingBottomRight: [sh.offsetWidth + 40, 30]} : {paddingTopLeft: [24, 24], paddingBottomRight: [24, h + 16]};
 }
 function fitTo(bounds, maxZoom) { map.fitBounds(bounds, Object.assign({maxZoom: maxZoom || 18.5}, pads())); }
@@ -379,7 +383,8 @@ function distTo(id) {
   const d = SP.dist[t.i]; if (!isFinite(d)) return null;
   return {m: d + SP.off + t.d, t: t.i};
 }
-function drawRoute() {
+function drawRoute() { drawRouteInner(); applySheet(); }
+function drawRouteInner() {
   if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
   if (!target) { $('rbar').classList.remove('show'); return; }
   const p = PLACES[target];
@@ -452,9 +457,67 @@ function select(id, fromMap) {
   openSheet(true);
   if (POS[id] && !fromMap) showAt(POS[id], 18);
 }
-function openSheet(on) { $('sheet').classList.toggle('min', !on); $('minbtn').textContent = on ? '접기' : '펼치기'; $('minbtn').setAttribute('aria-expanded', on); }
-$('minbtn').addEventListener('click', () => openSheet($('sheet').classList.contains('min')));
-$('shtitle').addEventListener('click', () => { if (sel) renderList(); });
+// bottom sheet: three heights (header only / half / almost full), drag the handle or header to resize
+let sheetState = 'mid', drag = null, justDragged = 0;
+function sheetHeights() {
+  const sh = $('sheet');
+  const min = $('grab').offsetHeight + ($('rbar').classList.contains('show') ? $('rbar').offsetHeight : 0) + sh.querySelector('.sh').offsetHeight + (parseFloat(getComputedStyle(sh).paddingBottom) || 0);
+  const max = innerHeight - document.querySelector('.top').offsetHeight - 8;
+  const mid = Math.max(min + 140, Math.min(max, Math.round(innerHeight * 0.46)));
+  return {min, mid, max};
+}
+function applySheet(state) {
+  if (state) sheetState = state;
+  const minb = $('minbtn');
+  minb.textContent = sheetState === 'min' ? '펼치기' : '접기';
+  minb.setAttribute('aria-expanded', sheetState !== 'min');
+  if (innerWidth >= 900) { $('sheet').style.height = ''; return; }
+  $('sheet').style.height = sheetHeights()[sheetState] + 'px';
+}
+function openSheet(on) { if (!on) applySheet('min'); else if (sheetState === 'min') applySheet('mid'); }
+const nextUp = {min: 'mid', mid: 'max', max: 'mid'};
+$('minbtn').addEventListener('click', () => applySheet(sheetState === 'min' ? 'mid' : 'min'));
+function dragStart(e) {
+  if (innerWidth >= 900 || e.button > 0 || e.target.closest('.ib')) return;
+  drag = {y: e.clientY, h: $('sheet').offsetHeight, t: Date.now(), moved: false, grab: !!e.target.closest('#grab'), el: e.currentTarget};
+  try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
+}
+function dragMove(e) {
+  if (!drag) return;
+  const dy = drag.y - e.clientY;
+  if (!drag.moved && Math.abs(dy) < 6) return;
+  if (!drag.moved) { drag.moved = true; $('sheet').classList.add('drag'); }
+  const H = sheetHeights();
+  $('sheet').style.height = Math.max(H.min, Math.min(H.max, drag.h + dy)) + 'px';
+  e.preventDefault();
+}
+function dragEnd(e) {
+  if (!drag) return;
+  const d = drag; drag = null;
+  $('sheet').classList.remove('drag');
+  if (!d.moved) { if (d.grab) applySheet(nextUp[sheetState]); return; }
+  justDragged = Date.now();
+  const H = sheetHeights(), h = $('sheet').offsetHeight;
+  const v = (d.y - e.clientY) / Math.max(1, Date.now() - d.t);   // px per ms, up is positive
+  let st;
+  if (v > 0.5) st = h < H.mid ? 'mid' : 'max';
+  else if (v < -0.5) st = h > H.mid ? 'mid' : 'min';
+  else st = ['min', 'mid', 'max'].reduce((a, b) => Math.abs(H[b] - h) < Math.abs(H[a] - h) ? b : a);
+  applySheet(st);
+}
+for (const el of [$('grab'), document.querySelector('#sheet .sh')]) {
+  el.addEventListener('pointerdown', dragStart);
+  el.addEventListener('pointermove', dragMove);
+  el.addEventListener('pointerup', dragEnd);
+  el.addEventListener('pointercancel', dragEnd);
+}
+$('grab').addEventListener('keydown', e => {
+  if (e.key === 'ArrowUp') { e.preventDefault(); applySheet(sheetState === 'min' ? 'mid' : 'max'); }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); applySheet(sheetState === 'max' ? 'mid' : 'min'); }
+  else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); applySheet(nextUp[sheetState]); }
+});
+addEventListener('resize', () => applySheet());
+$('shtitle').addEventListener('click', () => { if (Date.now() - justDragged < 400) return; if (sel) renderList(); });
 $('allbtn').addEventListener('click', () => { const ll = Object.values(POS); if (ll.length) fitTo(L.latLngBounds(ll), 18); });
 $('body').addEventListener('click', e => {
   const t = e.target.closest('[data-tab]'); if (t) { tab = t.dataset.tab; renderList(); return; }
@@ -536,6 +599,7 @@ async function exportMode() {
 // ---------- boot ----------
 if (/export/.test(location.search)) { exportMode(); } else {
 renderList();
+applySheet('mid');
 for (const [id, ll] of Object.entries(FALLBACK)) POS[id] = ll;
 placeMarkers();
 fitTo(L.latLngBounds(Object.values(POS)), 18);
