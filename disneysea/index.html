@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>디즈니씨 12/9 동선 지도</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--sea:#0E5E92;--blue:#2563EB;--orange:#EA580C;--teal:#0F766E;--me:#7C3AED;--ink:#13212E;--mute:#5A6672;--line:#E6DDCB;--chip:#F1EBDF;--top:calc(56px + env(safe-area-inset-top))}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{font:15px/1.5 'Noto Sans KR','Apple SD Gothic Neo',system-ui,sans-serif;color:var(--ink);word-break:keep-all;overflow:hidden;background:#F6F1E6}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:inherit}
+.top{position:fixed;z-index:1001;top:0;left:0;right:0;height:var(--top);display:flex;align-items:center;gap:8px;padding:env(safe-area-inset-top) 10px 0;background:var(--sea);color:#fff}
+.top h1{font:21px Jua,sans-serif;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.walk{font-size:12.5px;line-height:1.2;text-align:right;white-space:nowrap}
+.walk b{display:block;font-size:15px}
+.tb{min-height:40px;padding:0 12px;border-radius:10px;border:0;background:#fff;color:var(--sea);font-weight:800;font-size:14px;white-space:nowrap}
+.tb.on{background:#FDE68A;color:#13212E}
+#map{position:fixed;left:0;right:0;bottom:0;top:var(--top);background:#e9e4da}
+.leaflet-control-attribution{font-size:10px}
+.mk{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;color:#fff;font:800 14px/1 'Noto Sans KR',sans-serif;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.mk.r{width:26px;height:26px;font-size:13px;background:var(--teal)}
+.mk.x{width:18px;height:18px;background:#fff;border:4px solid #6B7280}
+.mk.sel{outline:4px solid #FDE047;outline-offset:1px}
+.lbl{background:rgba(255,255,255,.92);border:0;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.2);font:700 12px 'Noto Sans KR',sans-serif;color:#13212E;padding:1px 6px}
+.lbl::before{display:none}
+.zlow .lbl{display:none}
+.me{width:18px;height:18px;border-radius:50%;background:#2563EB;border:3px solid #fff;box-shadow:0 0 0 6px rgba(37,99,235,.25)}
+.sheet{position:fixed;z-index:1001;left:0;right:0;bottom:0;max-height:52vh;display:flex;flex-direction:column;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -4px 22px rgba(0,0,0,.2);padding-bottom:env(safe-area-inset-bottom)}
+.sheet.min .body{display:none}
+@media(min-width:900px){.sheet{left:auto;right:14px;bottom:14px;top:calc(var(--top) + 14px);width:410px;max-height:none;border-radius:18px}}
+.sh{display:flex;align-items:center;gap:8px;padding:8px 10px 8px 14px;border-bottom:1px solid var(--line)}
+.sh .t{flex:1;font-weight:800;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ib{min-height:40px;min-width:40px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--chip);font-weight:700;font-size:14px}
+.rbar{display:none;align-items:center;gap:8px;padding:8px 14px;background:#F3EEFF;border-bottom:1px solid #E2D8FB;font-size:14px}
+.rbar.show{display:flex}
+.rbar span{flex:1}
+.rbar b{color:var(--me)}
+.body{overflow:auto;padding:10px 14px 16px;-webkit-overflow-scrolling:touch}
+.tabs{display:flex;gap:6px;margin-bottom:8px}
+.tabs button{flex:1;min-height:40px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:800}
+.tabs button[aria-pressed=true]{background:var(--sea);color:#fff;border-color:var(--sea)}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 10px;align-items:center;width:100%;text-align:left;padding:9px 2px;border:0;border-bottom:1px solid var(--line);background:none;min-height:48px}
+.row .tm{font:19px Jua,sans-serif;min-width:3.1em;white-space:nowrap}
+.row .nm{font-weight:700}
+.row small{display:block;color:var(--mute);font-size:12.5px}
+.row .ds{font-size:12.5px;color:var(--me);font-weight:700;white-space:nowrap;text-align:right}
+.dot{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;color:#fff;font-size:12px;font-weight:800;margin-right:6px;vertical-align:-5px}
+.ph{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:center;margin-top:4px}
+.ph svg{width:64px;height:64px;display:block}
+.num{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;color:#fff;font:26px Jua,sans-serif}
+.ph h2{font:24px/1.1 Jua,sans-serif;margin:0}
+.meta{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:4px;color:var(--mute);font-size:13px}
+.pill{padding:1px 9px;border-radius:999px;font-weight:700;font-size:12px;background:#E3F3F1;color:var(--teal)}
+.pill.o{background:#FDEBDD;color:#C2410C}
+.main{margin:12px 0 4px;font-size:14px}
+.main span{font-weight:800;margin-right:6px}
+.recs{list-style:none;margin:6px 0 0;padding:0;border-top:1px solid var(--line)}
+.recs li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.recs .n{font-weight:800}
+.recs li:first-child .n{color:#C2410C}
+.recs .p{font-weight:800;color:#C2410C;white-space:nowrap}
+.recs .d{grid-column:1/-1;color:var(--mute);font-size:13px}
+.sec{margin:14px 0 6px;font-weight:800;font-size:14px}
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:7px}
+.btn{display:flex;align-items:center;justify-content:center;min-height:44px;padding:6px 10px;border-radius:11px;border:1px solid var(--line);background:var(--chip);text-decoration:none;font-weight:700;font-size:14px;text-align:center;line-height:1.25}
+.btn.go{background:var(--me);color:#fff;border-color:transparent}
+.note{font-size:12.5px;color:var(--mute);margin:8px 0 0}
+.toast{position:fixed;z-index:1002;left:50%;top:calc(var(--top) + 10px);transform:translateX(-50%);max-width:92vw;background:#13212E;color:#fff;padding:8px 14px;border-radius:12px;font-size:13.5px;box-shadow:0 4px 14px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .25s}
+.toast.show{opacity:1}
+#dbg{white-space:pre-wrap;font:11px/1.4 monospace;background:#111;color:#cfe;padding:8px;border-radius:8px;margin-top:10px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>디즈니씨 12/9 동선</h1>
+  <div class="walk" title="이 페이지를 연 동안 측정한 오늘 걸은 거리">오늘 걸음<b id="walked">0 m</b></div>
+  <button type="button" class="tb" id="locbtn">내 위치</button>
+</header>
+<div id="map" role="application" aria-label="디즈니씨 지도"></div>
+<section class="sheet" id="sheet" aria-label="정보">
+  <div class="rbar" id="rbar"><span id="rtext"></span><button type="button" class="ib" id="rclear">길 지우기</button></div>
+  <div class="sh"><div class="t" id="shtitle">시간표</div><button type="button" class="ib" id="allbtn">전체</button><button type="button" class="ib" id="minbtn" aria-expanded="true">접기</button></div>
+  <div class="body" id="body"></div>
+</section>
+<div class="toast" id="toast" role="status"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const D = {"R": {"A": {"badge": "A", "name": "아렌델 로열 뱅킷", "area": "판타지 스프링스", "tags": ["모바일오더 전용"], "main": "북유럽풍 세트 요리 · 팬케이크 · 핫초코", "recs": [{"n": "스뫼레브뢰 세트", "p": "¥2,300", "d": "로스트비프와 훈제 송어를 빵에 올린 북유럽식 오픈 샌드위치, 레물라드 소스"}, {"n": "브라운소스 미트볼 라이스 세트", "p": "¥2,300", "d": "미트볼 덮밥에 당근·감자·애호박"}, {"n": "핫초코 (링곤베리 & 휘핑)", "p": "¥800", "d": "겨울 한정 음료"}], "jp": "アレンデール・ロイヤルバンケット", "food": 409, "tag": "アレンデールロイヤルバンケット", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#E6DDF6\"/><rect x=\"-28\" y=\"-4\" width=\"56\" height=\"18\" rx=\"5\" fill=\"#8E5B34\"/><path d=\"M -26 -4 q 6 -8 13 0 q 6 -8 13 0 q 6 -8 13 0 q 6 -8 13 0\" fill=\"#7CC261\"/><path d=\"M -22 -10 Q -10 -24 2 -10 Z\" fill=\"#F28C6B\"/><path d=\"M 0 -10 Q 12 -26 24 -10 Z\" fill=\"#B5472F\"/><circle cx=\"-4\" cy=\"-16\" r=\"3\" fill=\"#FFF3C4\"/><\/svg>"}, "B": {"badge": "B", "name": "스너글리 더클링", "area": "판타지 스프링스", "tags": ["모바일오더 전용"], "main": "햄버거 세트 (감자튀김 또는 샐러드 + 음료)", "recs": [{"n": "더클링 드림 치즈버거 세트", "p": "¥1,490", "d": "베이컨을 섞은 소고기 패티와 볼로냐 소시지에 치즈, 스모키 소스"}, {"n": "프라이드 슈림프 버거 세트", "p": "¥1,490", "d": "꼬리 달린 큰 새우튀김에 비트로 물들인 분홍 타르타르 소스"}, {"n": "라푼젤의 매지컬 밀크티", "p": "¥850", "d": "홍차 시럽과 휘핑크림을 잘 섞어 마셔요"}], "jp": "スナグリーダックリング", "food": 413, "tag": "スナグリーダックリング", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#E6DDF6\"/><path d=\"M -26 -4 Q -26 -26 0 -26 Q 26 -26 26 -4 Z\" fill=\"#E9A23B\"/><ellipse cx=\"-10\" cy=\"-16\" rx=\"2.2\" ry=\"1.4\" fill=\"#FFF3D6\"/><ellipse cx=\"2\" cy=\"-19\" rx=\"2.2\" ry=\"1.4\" fill=\"#FFF3D6\"/><ellipse cx=\"12\" cy=\"-13\" rx=\"2.2\" ry=\"1.4\" fill=\"#FFF3D6\"/><path d=\"M -28 -2 q 7 6 14 0 q 7 6 14 0 q 7 6 14 0 q 7 6 14 0\" fill=\"none\" stroke=\"#5DB04A\" stroke-width=\"5\" stroke-linecap=\"round\"/><rect x=\"-27\" y=\"2\" width=\"54\" height=\"5\" rx=\"2\" fill=\"#F6C443\"/><rect x=\"-26\" y=\"7\" width=\"52\" height=\"10\" rx=\"5\" fill=\"#7A3E1D\"/><path d=\"M -25 18 L 25 18 Q 25 28 15 28 L -15 28 Q -25 28 -25 18 Z\" fill=\"#E9A23B\"/><\/svg>"}, "C": {"badge": "C", "name": "룩아웃 쿡아웃", "area": "판타지 스프링스", "tags": [], "main": "치킨 · 스낵 박스 · 브라우니", "recs": [{"n": "홀리데이 파티 버킷", "p": "¥2,800", "d": "훈제 치킨 레그, 치킨 텐더, 해초 튀김, 콘칩, BBQ 소스 (12/25까지)"}, {"n": "로스트 키즈 스낵박스 (버터카레 치킨)", "p": "¥900", "d": ""}, {"n": "프라이드치킨", "p": "¥800", "d": "12/25까지"}], "jp": "ルックアウト・クックアウト", "food": 414, "tag": "ルックアウトクックアウト", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#E6DDF6\"/><circle cx=\"-12\" cy=\"-14\" r=\"10\" fill=\"#C8742E\"/><circle cx=\"2\" cy=\"-18\" r=\"11\" fill=\"#C8742E\"/><circle cx=\"14\" cy=\"-12\" r=\"9\" fill=\"#C8742E\"/><path d=\"M -24 -8 L 24 -8 L 18 26 L -18 26 Z\" fill=\"#D93B3B\"/><path d=\"M -15 -8 L -9 -8 L -6.5 26 L -11.5 26 Z\" fill=\"white\"/><path d=\"M -3 -8 L 3 -8 L 2.5 26 L -2.5 26 Z\" fill=\"white\"/><path d=\"M 9 -8 L 15 -8 L 11.5 26 L 6.5 26 Z\" fill=\"white\"/><\/svg>"}, "D": {"badge": "D", "name": "유카탄 베이스캠프 그릴", "area": "로스트리버 델타", "tags": [], "main": "라이스볼 · 훈제 치킨 레그 · 수프", "recs": [{"n": "해시드비프 유카탄 라이스볼", "p": "¥1,300", "d": "해시드비프 덮밥에 뼈 있는 치킨·베이컨·달걀 (음료 세트 ¥1,580)"}, {"n": "스파이시 스모크 치킨 레그", "p": "¥800", "d": "매콤한 훈제 닭다리 1개"}, {"n": "콘 차우더", "p": "¥480", "d": "겨울 메뉴"}], "jp": "ユカタン・ベースキャンプ・グリル", "food": 459, "tag": "ユカタンベースキャンプグリル", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#D6ECD2\"/><path d=\"M -24 -2 Q -20 -22 0 -22 Q 20 -22 24 -2 Z\" fill=\"#8A4B2A\"/><circle cx=\"8\" cy=\"-12\" r=\"7\" fill=\"#FFF8E7\"/><circle cx=\"8\" cy=\"-12\" r=\"3.5\" fill=\"#F6B72E\"/><path d=\"M -30 -2 L 30 -2 Q 28 24 0 24 Q -28 24 -30 -2 Z\" fill=\"#3E7CB1\"/><rect x=\"-12\" y=\"24\" width=\"24\" height=\"5\" rx=\"2\" fill=\"#2F6390\"/><\/svg>"}, "E": {"badge": "E", "name": "미겔스 엘도라도 칸티나", "area": "로스트리버 델타", "tags": [], "main": "멕시코풍 메뉴 · 치킨 레그 · 포크 라이스 롤", "recs": [{"n": "스파이시 스모크 치킨 레그 세트", "p": "¥1,340", "d": "단품 ¥800"}, {"n": "포크 라이스 롤 세트", "p": "¥1,140", "d": "돼지고기로 밥을 감싼 롤 (단품 ¥600)"}, {"n": "콘칩 & 아보카도 딥", "p": "¥360", "d": ""}], "jp": "ミゲルズ・エルドラド・キャンティーナ", "food": 456, "tag": "ミゲルズエルドラドキャンティーナ", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#D6ECD2\"/><g transform=\"rotate(-35 0 0)\"><ellipse cx=\"-6\" cy=\"0\" rx=\"20\" ry=\"15\" fill=\"#C8742E\"/><ellipse cx=\"-10\" cy=\"-5\" rx=\"8\" ry=\"4\" fill=\"#E39A52\"/><rect x=\"10\" y=\"-3.5\" width=\"16\" height=\"7\" fill=\"#F4EDE2\"/><circle cx=\"28\" cy=\"-5\" r=\"5\" fill=\"#F4EDE2\"/><circle cx=\"28\" cy=\"5\" r=\"5\" fill=\"#F4EDE2\"/><\/g><\/svg>"}, "6": {"badge": "6", "name": "카스바 푸드코트", "area": "아라비안 코스트", "tags": ["12:00 점심 장소"], "main": "카레라이스 (비프·치킨·채소) · 난 · 탄두리 치킨", "recs": [{"n": "스페셜 콤비 카레라이스, 난 포함", "p": "¥1,550", "d": "중간 매운맛 비프 + 순한맛 치킨 카레를 한 번에 (25주년 한정)"}, {"n": "비프 카레라이스 (중간맛) / 치킨 카레라이스 (순한맛)", "p": "¥1,200 / ¥950", "d": ""}, {"n": "탄두리 치킨 1조각 · 난", "p": "각 ¥400", "d": "카레에 곁들이기 좋아요"}], "jp": "カスバ・フードコート", "food": 463, "tag": "カスバフードコート", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#F6E3BC\"/><ellipse cx=\"0\" cy=\"6\" rx=\"30\" ry=\"18\" fill=\"white\" stroke=\"#D9CBB4\" stroke-width=\"2\"/><path d=\"M -22 6 Q -18 -10 -2 -8 Q 2 4 -4 16 Q -18 18 -22 6 Z\" fill=\"#FFFDF5\" stroke=\"#EDE5D3\" stroke-width=\"1.5\"/><path d=\"M -2 -8 Q 20 -10 24 4 Q 22 18 -4 16 Q 4 4 -2 -8 Z\" fill=\"#B0641F\"/><circle cx=\"10\" cy=\"2\" r=\"3\" fill=\"#E8A04F\"/><circle cx=\"15\" cy=\"9\" r=\"2.5\" fill=\"#6FA84A\"/><\/svg>"}, "F": {"badge": "F", "name": "세바스찬의 칼립소 키친", "area": "머메이드 라군", "tags": [], "main": "피자 · 토르티야 샌드 · 차우더", "recs": [{"n": "소시지 미트소스 피자 세트", "p": "¥1,490", "d": "단품 ¥950"}, {"n": "토르티야 샌드 세트", "p": "¥1,420", "d": "칠리빈·양배추·과카몰리·잡곡 샐러드, 콘칩 곁들임"}, {"n": "시푸드 차우더 · 팝앤 슈림프", "p": "¥480 · ¥400", "d": ""}], "jp": "セバスチャンのカリプソキッチン", "food": 468, "tag": "カリプソキッチン", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#CFEAEE\"/><path d=\"M -24 -20 Q 0 -30 24 -20 L 0 28 Z\" fill=\"#F6C94E\"/><path d=\"M -24 -20 Q 0 -30 24 -20\" fill=\"none\" stroke=\"#C97B2B\" stroke-width=\"8\" stroke-linecap=\"round\"/><circle cx=\"-8\" cy=\"-10\" r=\"4.5\" fill=\"#C0392B\"/><circle cx=\"8\" cy=\"-8\" r=\"4.5\" fill=\"#C0392B\"/><circle cx=\"0\" cy=\"6\" r=\"4.5\" fill=\"#C0392B\"/><\/svg>"}, "G": {"badge": "G", "name": "볼케이니아 레스토랑", "area": "미스테리어스 아일랜드", "tags": [], "main": "중식 — 볶음밥 · 새우칠리 · 마파두부 · 딤섬", "recs": [{"n": "새우 완탕면", "p": "¥1,480", "d": "오마르 새우로 낸 진한 백탕 국물, 조림 달걀"}, {"n": "마파두부 앙카케 볶음밥", "p": "¥1,280", "d": "볶음밥 위에 걸쭉한 마파두부"}, {"n": "볼케이니아 세트", "p": "¥2,380", "d": ""}], "jp": "ヴォルケイニア・レストラン", "food": 418, "tag": "ヴォルケイニアレストラン", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#EBD8C6\"/><line x1=\"4\" y1=\"-30\" x2=\"18\" y2=\"-4\" stroke=\"#8B5A2B\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><line x1=\"12\" y1=\"-32\" x2=\"24\" y2=\"-6\" stroke=\"#8B5A2B\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><path d=\"M -20 -6 q 5 -8 10 0 q 5 -8 10 0 q 5 -8 10 0\" fill=\"none\" stroke=\"#F2CF7A\" stroke-width=\"4\" stroke-linecap=\"round\"/><path d=\"M -30 -4 L 30 -4 Q 28 24 0 24 Q -28 24 -30 -4 Z\" fill=\"#D64545\"/><rect x=\"-12\" y=\"24\" width=\"24\" height=\"5\" rx=\"2\" fill=\"#B83232\"/><\/svg>"}, "H": {"badge": "H", "name": "카페 포르토피노", "area": "메디테레니안 하버", "tags": ["트레이에 담아 계산"], "main": "로스트 치킨 · 그라탱 · 이탈리안", "recs": [{"n": "로스트 치킨", "p": "¥1,850", "d": "이 식당의 기본 메인"}, {"n": "시푸드 펜네 그라탱", "p": "¥1,680", "d": ""}, {"n": "로스트비프 발사믹 소스, 트러플향 매시드 포테이토", "p": "¥2,000", "d": "12/25까지"}], "jp": "カフェ・ポルトフィーノ", "food": 400, "tag": "カフェポルトフィーノ", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#DCEAF6\"/><ellipse cx=\"0\" cy=\"14\" rx=\"30\" ry=\"9\" fill=\"white\" stroke=\"#D9CBB4\" stroke-width=\"2\"/><path d=\"M -22 10 Q -24 -18 0 -18 Q 24 -18 22 10 Z\" fill=\"#C8742E\"/><ellipse cx=\"-6\" cy=\"-8\" rx=\"9\" ry=\"4\" fill=\"#E39A52\"/><circle cx=\"24\" cy=\"-14\" r=\"4\" fill=\"#F4EDE2\"/><circle cx=\"-24\" cy=\"-14\" r=\"4\" fill=\"#F4EDE2\"/><line x1=\"18\" y1=\"-8\" x2=\"23\" y2=\"-13\" stroke=\"#F4EDE2\" stroke-width=\"4\"/><line x1=\"-18\" y1=\"-8\" x2=\"-23\" y2=\"-13\" stroke=\"#F4EDE2\" stroke-width=\"4\"/><\/svg>"}, "I": {"badge": "I", "name": "잠비니 브라더스 리스토란테", "area": "메디테레니안 하버", "tags": [], "main": "스파게티 · 피자", "recs": [{"n": "미트볼 스파게티", "p": "¥1,200", "d": ""}, {"n": "시푸드 피자 (달걀 & 송어)", "p": "¥1,400", "d": ""}, {"n": "시푸드 카르보나라 (트러플향) · 피자 마르게리타", "p": "¥1,200 · ¥750", "d": "25주년 한정"}], "jp": "ザンビーニ・ブラザーズ・リストランテ", "food": 403, "tag": "ザンビーニブラザーズリストランテ", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#DCEAF6\"/><ellipse cx=\"0\" cy=\"10\" rx=\"32\" ry=\"16\" fill=\"white\" stroke=\"#D9CBB4\" stroke-width=\"2\"/><path d=\"M -20 8 q 5 -10 10 0 q 5 -10 10 0 q 5 -10 10 0 q 5 -10 10 0\" fill=\"none\" stroke=\"#F2CF7A\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M -16 14 q 5 -8 10 0 q 5 -8 10 0 q 5 -8 10 0\" fill=\"none\" stroke=\"#EFC260\" stroke-width=\"5\" stroke-linecap=\"round\"/><circle cx=\"-8\" cy=\"-2\" r=\"6\" fill=\"#9C3D24\"/><circle cx=\"6\" cy=\"-4\" r=\"6\" fill=\"#9C3D24\"/><circle cx=\"0\" cy=\"6\" r=\"6\" fill=\"#9C3D24\"/><\/svg>"}, "J": {"badge": "J", "name": "뉴욕 델리", "area": "아메리칸 워터프런트", "tags": [], "main": "샌드위치 세트 · 수프 · 치즈케이크", "recs": [{"n": "루벤 핫샌드", "p": "¥1,180", "d": "따뜻하게 데운 샌드위치 (세트 ¥1,720)"}, {"n": "데니시 샌드", "p": "¥1,090", "d": "세트 ¥1,630"}, {"n": "미네스트로네 (로스트치킨) · 치즈케이크", "p": "¥400 · ¥700", "d": ""}], "jp": "ニューヨーク・デリ", "food": 422, "tag": "ニューヨークデリ", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#F3D9D2\"/><path d=\"M -26 20 L 26 20 L -4 -26 Z\" fill=\"#E7BE7A\"/><path d=\"M -24 12 L 20 12\" stroke=\"#5DB04A\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M -22 5 L 16 5\" stroke=\"#C8553D\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M -26 20 L 26 20 L -4 -26 Z\" fill=\"none\" stroke=\"#C99A55\" stroke-width=\"3\" stroke-linejoin=\"round\"/><\/svg>"}}, "order": ["A", "B", "C", "D", "E", "6", "F", "G", "H", "I", "J"], "ST": {"s1": {"n": 1, "t": "9:00", "name": "입장", "note": "앱에서 DPA① 프로즌 바로 구매", "q": "東京ディズニーシー 入口", "extra": {"n": 11, "t": "16:15", "name": "간식·기념품 → 17:10 퇴장", "note": "입구 밖 로커 → 17:45 리무진 ④번 승강장"}}, "s2": {"n": 2, "t": "9:15", "name": "라푼젤의 랜턴 페스티벌", "note": "오픈 직후 줄 서기", "q": "ラプンツェルのランタンフェスティバル 東京ディズニーシー"}, "s3": {"n": 3, "t": "9:50", "name": "피터팬의 네버랜드 어드벤처", "note": "10:00 DPA② 센터 오브 디 어스 구매", "q": "ピーターパンのネバーランドアドベンチャー 東京ディズニーシー"}, "s4": {"n": 4, "t": "10:15", "name": "인디아나 존스 어드벤처", "note": "싱글라이더 · 바로 옆 레이징 스피릿도 가능 · 11:00 DPA③ 타워 오브 테러 구매", "q": "インディ・ジョーンズ・アドベンチャー 東京ディズニーシー"}, "s5": {"n": 5, "t": "11:30", "name": "안나와 엘사의 프로즌 저니", "note": "DPA로 탑승", "q": "アナとエルサのフローズンジャーニー 東京ディズニーシー"}, "s7": {"n": 7, "t": "13:30", "name": "센터 오브 디 어스", "note": "DPA로 탑승", "q": "センター・オブ・ジ・アース 東京ディズニーシー"}, "s8": {"n": 8, "t": "14:00", "name": "하버 쇼", "note": "메디테레니안 하버 물가에서 관람", "q": "メディテレーニアンハーバー 東京ディズニーシー"}, "s9": {"n": 9, "t": "14:40", "name": "토이스토리 매니아", "note": "대기가 길면 하버의 곤돌라로 대체", "q": "トイ・ストーリー・マニア 東京ディズニーシー"}, "s10": {"n": 10, "t": "15:30", "name": "타워 오브 테러", "note": "DPA로 탑승", "q": "タワー・オブ・テラー 東京ディズニーシー"}}, "TL": [{"id": "s1", "n": 1, "t": "9:00", "name": "입장", "note": "앱에서 DPA① 프로즌 바로 구매", "q": "東京ディズニーシー 入口"}, {"id": "s2", "n": 2, "t": "9:15", "name": "라푼젤의 랜턴 페스티벌", "note": "오픈 직후 줄 서기", "q": "ラプンツェルのランタンフェスティバル 東京ディズニーシー"}, {"id": "s3", "n": 3, "t": "9:50", "name": "피터팬의 네버랜드 어드벤처", "note": "10:00 DPA② 센터 오브 디 어스 구매", "q": "ピーターパンのネバーランドアドベンチャー 東京ディズニーシー"}, {"id": "s4", "n": 4, "t": "10:15", "name": "인디아나 존스 어드벤처", "note": "싱글라이더 · 바로 옆 레이징 스피릿도 가능 · 11:00 DPA③ 타워 오브 테러 구매", "q": "インディ・ジョーンズ・アドベンチャー 東京ディズニーシー"}, {"id": "s5", "n": 5, "t": "11:30", "name": "안나와 엘사의 프로즌 저니", "note": "DPA로 탑승", "q": "アナとエルサのフローズンジャーニー 東京ディズニーシー"}, {"id": "6", "n": 6, "t": "12:00", "name": "카스바 푸드코트 (점심)", "note": "카레라이스 · 난", "q": "カスバ・フードコート 東京ディズニーシー"}, {"id": "s7", "n": 7, "t": "13:30", "name": "센터 오브 디 어스", "note": "DPA로 탑승", "q": "センター・オブ・ジ・アース 東京ディズニーシー"}, {"id": "s8", "n": 8, "t": "14:00", "name": "하버 쇼", "note": "메디테레니안 하버 물가에서 관람", "q": "メディテレーニアンハーバー 東京ディズニーシー"}, {"id": "s9", "n": 9, "t": "14:40", "name": "토이스토리 매니아", "note": "대기가 길면 하버의 곤돌라로 대체", "q": "トイ・ストーリー・マニア 東京ディズニーシー"}, {"id": "s10", "n": 10, "t": "15:30", "name": "타워 오브 테러", "note": "DPA로 탑승", "q": "タワー・オブ・テラー 東京ディズニーシー"}, {"id": "s1", "n": 11, "t": "16:15", "name": "간식·기념품 → 17:10 퇴장", "note": "입구 밖 로커 → 17:45 리무진 ④번 승강장", "q": "東京ディズニーシー 入口"}], "PAT": {"s1": {"p": ["ディズニーシー・プラザ", "ディズニーシープラザ", "DisneySea Plaza"], "cat": "any", "alt": ["東京ディズニーシー・ステーション", "Tokyo DisneySea Station"]}, "s2": {"p": ["ラプンツェルのランタンフェスティバル", "ランタンフェスティバル", "Lantern Festival"], "cat": "ride", "alt": []}, "s3": {"p": ["ネバーランドアドベンチャー", "ネバーランド・アドベンチャー", "Never Land Adventure", "Neverland Adventure"], "cat": "ride", "alt": []}, "s4": {"p": ["インディ・ジョーンズ", "インディジョーンズ", "Indiana Jones"], "cat": "ride", "alt": []}, "s5": {"p": ["フローズンジャーニー", "フローズン・ジャーニー", "Frozen Journey"], "cat": "ride", "alt": []}, "s7": {"p": ["センター・オブ・ジ・アース", "センターオブジアース", "Center of the Earth"], "cat": "ride", "alt": []}, "s8": {"p": ["メディテレーニアンハーバー", "メディテレーニアン・ハーバー", "Mediterranean Harbor"], "cat": "any", "alt": []}, "s9": {"p": ["トイ・ストーリー・マニア", "トイストーリーマニア", "Toy Story Mania"], "cat": "ride", "alt": []}, "s10": {"p": ["タワー・オブ・テラー", "タワーオブテラー", "Tower of Terror"], "cat": "ride", "alt": []}, "x1": {"p": ["レイジングスピリッツ", "レイジング・スピリッツ", "Raging Spirits"], "cat": "ride", "alt": []}, "x2": {"p": ["ヴェネツィアン・ゴンドラ", "ヴェネツィアンゴンドラ", "Venetian Gondola"], "cat": "ride", "alt": []}, "A": {"p": ["アレンデール・ロイヤルバンケット", "ロイヤルバンケット", "Royal Banquet of Arendelle", "Arendelle"], "cat": "food", "alt": []}, "B": {"p": ["スナグリーダックリング", "スナグリー・ダックリング", "Snuggly Duckling"], "cat": "food", "alt": []}, "C": {"p": ["ルックアウト・クックアウト", "ルックアウトクックアウト", "Lookout Cookout"], "cat": "food", "alt": []}, "D": {"p": ["ユカタン・ベースキャンプ・グリル", "ユカタンベースキャンプ", "Yucatan Base Camp"], "cat": "food", "alt": []}, "E": {"p": ["ミゲルズ・エルドラド", "ミゲルズエルドラド", "Miguel's El Dorado", "Miguels El Dorado"], "cat": "food", "alt": []}, "6": {"p": ["カスバ・フードコート", "カスバフードコート", "Casbah Food Court"], "cat": "food", "alt": []}, "F": {"p": ["カリプソキッチン", "カリプソ・キッチン", "Calypso Kitchen"], "cat": "food", "alt": []}, "G": {"p": ["ヴォルケイニア", "Vulcania"], "cat": "food", "alt": []}, "H": {"p": ["カフェ・ポルトフィーノ", "カフェポルトフィーノ", "Cafe Portofino", "Café Portofino"], "cat": "food", "alt": []}, "I": {"p": ["ザンビーニ", "Zambini"], "cat": "food", "alt": []}, "J": {"p": ["ニューヨーク・デリ", "ニューヨークデリ", "New York Deli"], "cat": "food", "alt": []}}, "SHORT": {"s1": "입구", "s2": "라푼젤", "s3": "피터팬", "s4": "인디 존스", "s5": "프로즌", "s7": "센터 오브 디 어스", "s8": "하버 쇼", "s9": "토이스토리", "s10": "타워 오브 테러", "x1": "레이징 스피릿(대체)", "x2": "곤돌라(대체)", "A": "아렌델 뱅킷", "B": "스너글리 더클링", "C": "룩아웃 쿡아웃", "D": "유카탄 그릴", "E": "미겔스", "6": "카스바 (점심)", "F": "칼립소 키친", "G": "볼케이니아", "H": "포르토피노", "I": "잠비니", "J": "뉴욕 델리"}};
+const FALLBACK = {};
+const DEBUG = /debug/.test(location.search);
+const BBOX = '35.6205,139.8735,35.6330,139.8930';
+const SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+const CACHE = 'dsea-osm-v2';
+const WALK_MPM = 65;            // walking speed, metres per minute (crowded park)
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const enc = encodeURIComponent;
+const ext = 'target="_blank" rel="noopener"';
+const gmapQ = q => 'https://www.google.com/maps/search/?api=1&query=' + enc(q);
+const gdirQ = q => 'https://www.google.com/maps/dir/?api=1&destination=' + enc(q) + '&travelmode=walking';
+const toRad = d => d * Math.PI / 180;
+function hav(a, b, c, d) { const R = 6371000, x = toRad(c - a), y = toRad(d - b); const h = Math.sin(x / 2) ** 2 + Math.cos(toRad(a)) * Math.cos(toRad(c)) * Math.sin(y / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
+const fmtM = m => m >= 1000 ? (m / 1000).toFixed(2) + ' km' : Math.round(m) + ' m';
+const fmtT = m => '도보 약 ' + Math.max(1, Math.round(m / WALK_MPM)) + '분';
+let toastT;
+function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms || 2600); }
+
+// ---------- map ----------
+const map = L.map('map', {zoomControl: false, zoomSnap: 0.25, minZoom: 14, maxZoom: 20}).setView([35.6268, 139.8838], 17);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 20, maxNativeZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
+L.control.zoom({position: 'topleft'}).addTo(map);
+const zoomCls = () => map.getContainer().classList.toggle('zlow', map.getZoom() < 17);
+map.on('zoomend', zoomCls); zoomCls();
+
+// ---------- places ----------
+const PLACES = {};   // id -> {kind, n, badge, color, name, short, q}
+for (const [id, s] of Object.entries(D.ST)) PLACES[id] = {kind: 'stop', n: s.n, badge: s.n === 1 ? '1·11' : String(s.n), color: s.n <= 5 ? '#2563EB' : '#EA580C', name: s.name, short: D.SHORT[id], q: s.q};
+for (const id of D.order) { const r = D.R[id]; PLACES[id] = {kind: 'food', badge: r.badge, color: id === '6' ? '#EA580C' : '#0F766E', name: r.name, short: D.SHORT[id], q: r.jp + ' 東京ディズニーシー'}; }
+PLACES.x1 = {kind: 'alt', name: '레이징 스피릿', short: D.SHORT.x1, q: 'レイジングスピリッツ 東京ディズニーシー'};
+PLACES.x2 = {kind: 'alt', name: '베네치안 곤돌라', short: D.SHORT.x2, q: 'ヴェネツィアン・ゴンドラ 東京ディズニーシー'};
+const POS = {}, MARK = {};
+let G = null;            // walking graph
+let SP = null;           // shortest paths from my position {dist, prev, src, at}
+let me = null, meMarker = null, meAcc = null, watchId = null, target = null, routeLine = null, planLayer = L.layerGroup().addTo(map), sel = null;
+
+function iconFor(id) {
+  const p = PLACES[id];
+  if (p.kind === 'alt') return L.divIcon({className: '', html: '<div class="mk x"></div>', iconSize: [18, 18], iconAnchor: [9, 9]});
+  const cls = p.kind === 'food' ? 'mk r' : 'mk';
+  const big = p.kind === 'stop' ? (p.n === 1 ? 40 : 30) : 26;
+  const style = `background:${p.color}` + (p.n === 1 ? ';width:40px;border-radius:15px' : '');
+  return L.divIcon({className: '', html: `<div class="${cls}" style="${style}">${esc(p.badge)}</div>`, iconSize: [big, p.kind === 'food' ? 26 : 30], iconAnchor: [big / 2, (p.kind === 'food' ? 26 : 30) / 2]});
+}
+function placeMarkers() {
+  for (const id of Object.keys(PLACES)) {
+    const ll = POS[id]; if (!ll) continue;
+    if (MARK[id]) { MARK[id].setLatLng(ll); continue; }
+    const m = L.marker(ll, {icon: iconFor(id), zIndexOffset: PLACES[id].kind === 'stop' ? 500 : 0, keyboard: true, title: PLACES[id].name}).addTo(map);
+    m.bindTooltip(PLACES[id].short, {permanent: true, direction: 'right', offset: [12, 0], className: 'lbl'});
+    m.on('click', () => select(id, true));
+    MARK[id] = m;
+  }
+}
+
+// ---------- OSM data ----------
+const norm = s => (s || '').toLowerCase().normalize('NFKC').replace(/[\s・･·\-‐–—_:：!！'’.,、。「」()（）]/g, '');
+function catOf(t) {
+  if (t.amenity && /restaurant|fast_food|food_court|cafe|ice_cream|bar|pub/.test(t.amenity)) return 'food';
+  if (t.tourism === 'attraction' || t.attraction || /amusement_ride|water_park/.test(t.leisure || '')) return 'ride';
+  return 'other';
+}
+function walkable(t) {
+  const h = t.highway;
+  if (/^(motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|construction|proposed|raceway|bus_guideway|platform)$/.test(h)) return false;
+  if (t.foot === 'no' || t.area === 'yes' && h !== 'pedestrian') return false;
+  const footOK = /^(yes|designated|permissive|customers)$/.test(t.foot || '');
+  if (/^(private|no)$/.test(t.access || '') && !footOK && !/^(footway|pedestrian|steps|path|corridor)$/.test(h)) return false;
+  return true;
+}
+function process(j) {
+  const idx = new Map(), lat = [], lon = [], edges = [], pois = [];
+  const node = (key, la, lo) => { let i = idx.get(key); if (i === undefined) { i = lat.length; idx.set(key, i); lat.push(+la.toFixed(7)); lon.push(+lo.toFixed(7)); } return i; };
+  for (const e of j.elements) {
+    if (e.type === 'way' && e.geometry && e.tags && e.tags.highway) {
+      if (!walkable(e.tags)) continue;
+      let prev = -1;
+      for (let k = 0; k < e.geometry.length; k++) {
+        const g = e.geometry[k]; if (!g) { prev = -1; continue; }
+        const key = e.nodes ? e.nodes[k] : g.lat.toFixed(7) + ',' + g.lon.toFixed(7);
+        const i = node(key, g.lat, g.lon);
+        if (prev >= 0 && prev !== i) edges.push(prev, i);
+        prev = i;
+      }
+    } else if (e.tags && e.tags.name) {
+      const c = e.center || (e.lat !== undefined ? {lat: e.lat, lon: e.lon} : null);
+      if (!c) continue;
+      const t = e.tags;
+      const names = [t.name, t['name:ja'], t['name:en'], t['name:ko'], t.alt_name, t.official_name, t['name:ja-Latn']].filter(Boolean);
+      pois.push({names, n: t.name, c: catOf(t), st: /station/.test(t.railway || t.public_transport || '') ? 1 : 0, lat: +c.lat.toFixed(7), lon: +c.lon.toFixed(7), k: e.type[0] + e.id});
+    }
+  }
+  return {lat, lon, edges, pois};
+}
+function buildGraph(d) {
+  const n = d.lat.length, adj = Array.from({length: n}, () => []);
+  for (let i = 0; i < d.edges.length; i += 2) { const a = d.edges[i], b = d.edges[i + 1], w = hav(d.lat[a], d.lon[a], d.lat[b], d.lon[b]); adj[a].push(b, w); adj[b].push(a, w); }
+  const comp = new Int32Array(n).fill(-1); let best = -1, bestSize = 0, cid = 0;
+  for (let s = 0; s < n; s++) {
+    if (comp[s] >= 0) continue;
+    const st = [s]; comp[s] = cid; let size = 0;
+    while (st.length) { const u = st.pop(); size++; const a = adj[u]; for (let k = 0; k < a.length; k += 2) if (comp[a[k]] < 0) { comp[a[k]] = cid; st.push(a[k]); } }
+    if (size > bestSize) { bestSize = size; best = cid; }
+    cid++;
+  }
+  const main = []; for (let i = 0; i < n; i++) if (comp[i] === best) main.push(i);
+  return {lat: d.lat, lon: d.lon, adj, main, size: bestSize, nodes: n};
+}
+function snap(la, lo) {
+  let bi = -1, bd = Infinity;
+  for (const i of G.main) { const dx = (G.lat[i] - la), dy = (G.lon[i] - lo) * 0.812; const d = dx * dx + dy * dy; if (d < bd) { bd = d; bi = i; } }
+  return {i: bi, d: bi < 0 ? Infinity : hav(la, lo, G.lat[bi], G.lon[bi])};
+}
+function dijkstra(src) {
+  const n = G.lat.length, dist = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1);
+  const hk = [], hv = [];
+  const push = (k, v) => { hk.push(k); hv.push(v); let i = hk.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (hk[p] <= hk[i]) break; [hk[p], hk[i]] = [hk[i], hk[p]]; [hv[p], hv[i]] = [hv[i], hv[p]]; i = p; } };
+  const pop = () => { const k = hk[0], v = hv[0], lk = hk.pop(), lv = hv.pop(); if (hk.length) { hk[0] = lk; hv[0] = lv; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < hk.length && hk[l] < hk[m]) m = l; if (r < hk.length && hk[r] < hk[m]) m = r; if (m === i) break; [hk[m], hk[i]] = [hk[i], hk[m]]; [hv[m], hv[i]] = [hv[i], hv[m]]; i = m; } } return [k, v]; };
+  dist[src] = 0; push(0, src);
+  while (hk.length) { const [d, u] = pop(); if (d > dist[u]) continue; const a = G.adj[u]; for (let k = 0; k < a.length; k += 2) { const v = a[k], nd = d + a[k + 1]; if (nd < dist[v]) { dist[v] = nd; prev[v] = u; push(nd, v); } } }
+  return {dist, prev};
+}
+function pathTo(sp, t) { const pts = []; for (let v = t; v >= 0; v = sp.prev[v]) pts.push([G.lat[v], G.lon[v]]); return pts.reverse(); }
+function routeBetween(a, b) {
+  const s = snap(a[0], a[1]), t = snap(b[0], b[1]); if (s.i < 0 || t.i < 0) return null;
+  const sp = dijkstra(s.i); if (!isFinite(sp.dist[t.i])) return null;
+  return {pts: [a, ...pathTo(sp, t.i), b], m: sp.dist[t.i] + s.d + t.d};
+}
+function matchPOIs(pois) {
+  const found = {}, report = [];
+  for (const [id, P] of Object.entries(D.PAT)) {
+    const pats = P.p.map(norm);
+    let best = null, bs = -1;
+    for (const o of pois) {
+      const ns = o.names.map(norm);
+      let hit = 0; for (const p of pats) for (const nm of ns) if (nm.includes(p)) hit = Math.max(hit, nm === p ? 3 : 1);
+      if (!hit) continue;
+      const sc = hit + (P.cat !== 'any' && o.c === P.cat ? 10 : 0) - (P.cat === 'food' && o.c === 'ride' ? 5 : 0) - (o.st ? 4 : 0);
+      if (sc > bs) { bs = sc; best = o; }
+    }
+    if (!best && P.alt.length) { const ap = P.alt.map(norm); for (const o of pois) if (o.names.map(norm).some(nm => ap.some(p => nm.includes(p)))) { best = o; break; } }
+    if (best) found[id] = [best.lat, best.lon];
+    report.push(id + '\t' + (best ? best.n + '\t' + best.c + '\t' + best.k + '\t' + best.lat + ',' + best.lon : '-- 못 찾음'));
+  }
+  return {found, report};
+}
+async function loadOSM() {
+  try { const c = JSON.parse(localStorage.getItem(CACHE) || 'null'); if (c && Date.now() - c.t < 7 * 864e5 && !DEBUG) return c.d; } catch (e) {}
+  const q = `[out:json][timeout:60];way["highway"](${BBOX});out geom;nwr["name"](${BBOX});out center;`;
+  for (const s of SERVERS) {
+    try {
+      const r = await fetch(s, {method: 'POST', body: 'data=' + enc(q), headers: {'Content-Type': 'application/x-www-form-urlencoded'}});
+      if (!r.ok) continue;
+      const j = await r.json(); if (!j.elements || !j.elements.length) continue;
+      const d = process(j);
+      try { localStorage.setItem(CACHE, JSON.stringify({t: Date.now(), d})); } catch (e) {}
+      return d;
+    } catch (e) {}
+  }
+  return null;
+}
+
+// ---------- planned route (dashed) ----------
+function drawPlan() {
+  planLayer.clearLayers();
+  if (!G) return;
+  let total = 0;
+  for (let i = 0; i < D.TL.length; i++) {
+    const a = D.TL[i].id, b = D.TL[(i + 1) % D.TL.length].id;
+    if (i === D.TL.length - 1 || !POS[a] || !POS[b] || a === b) continue;
+    const r = routeBetween(POS[a], POS[b]); if (!r) continue;
+    total += r.m;
+    L.polyline(r.pts, {color: D.TL[i].n <= 5 ? '#2563EB' : '#EA580C', weight: 5, opacity: .75, dashArray: '2 9', lineCap: 'round'}).addTo(planLayer);
+  }
+  return total;
+}
+
+// ---------- my location + walked distance ----------
+const todayKey = () => { const d = new Date(); return 'dsea-walk-' + d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+let walk = {m: 0, last: null};
+try { walk = JSON.parse(localStorage.getItem(todayKey()) || 'null') || walk; } catch (e) {}
+const showWalk = () => { $('walked').textContent = fmtM(walk.m); };
+showWalk();
+function onPos(p) {
+  const la = p.coords.latitude, lo = p.coords.longitude, acc = p.coords.accuracy;
+  const first = !me;
+  me = [la, lo];
+  if (!meMarker) {
+    meAcc = L.circle(me, {radius: acc, color: '#2563EB', weight: 1, fillOpacity: .1}).addTo(map);
+    meMarker = L.marker(me, {icon: L.divIcon({className: '', html: '<div class="me"></div>', iconSize: [18, 18], iconAnchor: [9, 9]}), zIndexOffset: 1000, interactive: false}).addTo(map);
+  } else { meMarker.setLatLng(me); meAcc.setLatLng(me).setRadius(acc); }
+  if (acc <= 30) {
+    if (walk.last) { const step = hav(walk.last[0], walk.last[1], la, lo); if (step >= 8 && step < 250) { walk.m += step; walk.last = me; } else if (step >= 250) walk.last = me; }
+    else walk.last = me;
+    try { localStorage.setItem(todayKey(), JSON.stringify(walk)); } catch (e) {}
+    showWalk();
+  }
+  if (first) { map.flyTo(me, Math.max(map.getZoom(), 17.5)); $('locbtn').classList.add('on'); }
+  updateDistances();
+}
+function onErr(e) {
+  const msg = e.code === 1 ? '위치 권한이 꺼져 있어요. 브라우저 주소창의 자물쇠 → 위치 허용을 눌러 주세요.' : '위치를 아직 못 찾았어요. 하늘이 보이는 곳에서 다시 눌러 보세요.';
+  toast(msg, 4500);
+}
+function startLoc() {
+  if (!navigator.geolocation) { toast('이 브라우저는 위치 기능을 지원하지 않아요.'); return; }
+  if (watchId !== null) { if (me) map.flyTo(me, Math.max(map.getZoom(), 18)); return; }
+  toast('위치를 찾는 중…');
+  watchId = navigator.geolocation.watchPosition(onPos, onErr, {enableHighAccuracy: true, maximumAge: 4000, timeout: 25000});
+}
+$('locbtn').addEventListener('click', startLoc);
+
+let lastSP = 0;
+function updateDistances(force) {
+  if (!me || !G) return;
+  const now = Date.now();
+  if (!force && SP && now - lastSP < 8000 && hav(SP.at[0], SP.at[1], me[0], me[1]) < 15) return;
+  const s = snap(me[0], me[1]);
+  if (s.i < 0) return;
+  const r = dijkstra(s.i); SP = {dist: r.dist, prev: r.prev, src: s.i, off: s.d, at: me.slice()}; lastSP = now;
+  if (target) drawRoute();
+  if (!sel) renderList();
+}
+function distTo(id) {
+  if (!SP || !POS[id]) return null;
+  if (SP.off > 400) return {out: true};
+  const t = snap(POS[id][0], POS[id][1]);
+  const d = SP.dist[t.i]; if (!isFinite(d)) return null;
+  return {m: d + SP.off + t.d, t: t.i};
+}
+function drawRoute() {
+  if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+  if (!target) { $('rbar').classList.remove('show'); return; }
+  const p = PLACES[target];
+  $('rbar').classList.add('show');
+  if (!me) { $('rtext').innerHTML = `<b>${esc(p.short)}</b>까지 길 안내 · 위치를 찾는 중…`; return; }
+  if (!G) { const m = hav(me[0], me[1], POS[target][0], POS[target][1]); $('rtext').innerHTML = `<b>${esc(p.short)}</b>까지 직선 ${fmtM(m)} (길 데이터 없음)`; return; }
+  const d = distTo(target);
+  if (!d) { $('rtext').textContent = '길을 찾지 못했어요.'; return; }
+  if (d.out) { $('rtext').innerHTML = `지금 파크 밖이에요. <a href="${esc(gdirQ(p.q))}" ${ext}>구글 지도로 길찾기</a>`; return; }
+  routeLine = L.polyline([me, ...pathTo(SP, d.t), POS[target]], {color: '#7C3AED', weight: 7, opacity: .9, lineJoin: 'round'}).addTo(map);
+  $('rtext').innerHTML = `<b>${esc(p.short)}</b>까지 ${fmtM(d.m)} · ${fmtT(d.m)}`;
+}
+function navTo(id) {
+  if (!POS[id]) { toast('이곳은 지도 위치를 못 찾았어요. 구글 지도 길찾기를 써 주세요.', 3500); return; }
+  target = id;
+  startLoc();
+  updateDistances(true);
+  drawRoute();
+  if (me && routeLine) map.fitBounds(routeLine.getBounds(), {padding: [40, 40], maxZoom: 18.5});
+}
+$('rclear').addEventListener('click', () => { target = null; drawRoute(); });
+
+// ---------- sheet ----------
+let tab = 'tl';
+const distLabel = id => { const d = distTo(id); return d && !d.out ? `${fmtM(d.m)}<br>${Math.max(1, Math.round(d.m / WALK_MPM))}분` : ''; };
+function renderList() {
+  sel = null;
+  Object.values(MARK).forEach(m => m.getElement() && m.getElement().firstChild && m.getElement().firstChild.classList.remove('sel'));
+  $('shtitle').textContent = tab === 'tl' ? '시간표 · 눌러서 보기' : '식당 · 눌러서 메뉴 보기';
+  let h = `<div class="tabs"><button type="button" data-tab="tl" aria-pressed="${tab === 'tl'}">시간표</button><button type="button" data-tab="food" aria-pressed="${tab === 'food'}">식당 메뉴</button></div>`;
+  if (tab === 'tl') h += D.TL.map(s => `<button type="button" class="row" data-id="${esc(s.id)}"><span class="tm">${esc(s.t)}</span><span><span class="nm"><span class="dot" style="background:${s.n <= 5 ? '#2563EB' : '#EA580C'}">${s.n}</span>${esc(s.name)}</span><small>${esc(s.note)}</small></span><span class="ds">${distLabel(s.id)}</span></button>`).join('');
+  else h += D.order.map(id => { const r = D.R[id]; return `<button type="button" class="row" data-id="${esc(id)}"><span class="dot" style="background:${id === '6' ? '#EA580C' : '#0F766E'}">${esc(r.badge)}</span><span><span class="nm">${esc(r.name)}</span><small>${esc(r.main)}</small></span><span class="ds">${distLabel(id)}</span></button>`; }).join('');
+  h += `<p class="note">지도의 점선은 계획한 동선이에요. 보라색 선은 내 위치에서 고른 곳까지 가는 길이에요. 오늘 걸은 거리는 이 페이지가 열려 있는 동안만 재요.</p>`;
+  if (DEBUG) h += `<pre id="dbg">${esc(window.__dbg || '')}</pre>`;
+  $('body').innerHTML = h;
+}
+function goButtons(id) {
+  const p = PLACES[id];
+  return `<div class="links"><button type="button" class="btn go" data-nav="${esc(id)}">지도에서 길 안내</button><a class="btn" href="${esc(gdirQ(p.q))}" ${ext}>구글 지도 길찾기</a></div>`;
+}
+function detailHTML(id) {
+  const p = PLACES[id];
+  const d = distTo(id);
+  const dl = d && !d.out ? `<span class="pill">내 위치에서 ${fmtM(d.m)} · ${fmtT(d.m)}</span>` : '';
+  const miss = POS[id] ? '' : '<p class="note">이곳은 지도 데이터에서 위치를 못 찾았어요. 구글 지도 길찾기를 써 주세요.</p>';
+  if (p.kind === 'food') {
+    const r = D.R[id];
+    const tags = r.tags.map(t => `<span class="pill${t.includes('점심') ? ' o' : ''}">${esc(t)}</span>`).join('');
+    const recs = r.recs.map((m, i) => `<li><span class="n">${i ? '' : '★ '}${esc(m.n)}</span><span class="p">${esc(m.p)}</span>${m.d ? `<span class="d">${esc(m.d)}</span>` : ''}</li>`).join('');
+    return `<div class="ph">${r.icon}<div><h2>${esc(r.name)}</h2><div class="meta"><span>${esc(r.badge)} · ${esc(r.area)}</span>${tags}${dl}</div></div></div>${miss}
+${goButtons(id)}
+<p class="main"><span>주요 메뉴</span>${esc(r.main)}</p><ul class="recs">${recs}</ul>
+<p class="sec">손님이 찍은 사진 보기</p>
+<div class="links"><a class="btn" href="${esc(gmapQ(p.q))}" ${ext}>구글 지도 방문자 사진</a><a class="btn" href="https://www.instagram.com/explore/tags/${enc(r.tag)}/" ${ext}>인스타그램 해시태그</a><a class="btn" href="https://www.google.com/search?tbm=isch&amp;q=${enc(r.jp + ' メニュー')}" ${ext}>구글 이미지 검색</a><a class="btn" href="https://www.tokyodisneyresort.jp/tds/restaurant/food/${enc(r.food)}/" ${ext}>공식 메뉴 페이지</a></div>
+<p class="note">메뉴·가격은 공식 사이트 12/7 기준이에요. 판타지 스프링스 식당은 앱 모바일오더로 주문해요.</p>`;
+  }
+  if (p.kind === 'alt') return `<div class="ph"><div class="num" style="background:#6B7280">대체</div><div><h2>${esc(p.name)}</h2><div class="meta">${dl}</div></div></div>${miss}${goButtons(id)}`;
+  const s = D.ST[id];
+  const more = s.extra ? `<p class="main"><span>${esc(s.extra.t)}</span>${esc(s.extra.name)} · ${esc(s.extra.note)}</p>` : '';
+  return `<div class="ph"><div class="num" style="background:${p.color}">${s.n}</div><div><h2>${esc(s.name)}</h2><div class="meta"><span>${esc(s.t)}</span>${dl}</div></div></div>${miss}
+${goButtons(id)}<p class="main">${esc(s.note)}</p>${more}`;
+}
+function select(id, fromMap) {
+  if (!PLACES[id]) return;
+  sel = id;
+  Object.entries(MARK).forEach(([k, m]) => { const el = m.getElement(); if (el && el.firstChild) el.firstChild.classList.toggle('sel', k === id); });
+  $('shtitle').textContent = '← 목록으로';
+  $('body').innerHTML = detailHTML(id);
+  $('body').scrollTop = 0;
+  openSheet(true);
+  if (POS[id] && !fromMap) map.flyTo(POS[id], Math.max(map.getZoom(), 18));
+}
+function openSheet(on) { $('sheet').classList.toggle('min', !on); $('minbtn').textContent = on ? '접기' : '펼치기'; $('minbtn').setAttribute('aria-expanded', on); }
+$('minbtn').addEventListener('click', () => openSheet($('sheet').classList.contains('min')));
+$('shtitle').addEventListener('click', () => { if (sel) renderList(); });
+$('allbtn').addEventListener('click', () => { const ll = Object.values(POS); if (ll.length) map.fitBounds(L.latLngBounds(ll), {padding: [30, 30]}); });
+$('body').addEventListener('click', e => {
+  const t = e.target.closest('[data-tab]'); if (t) { tab = t.dataset.tab; renderList(); return; }
+  const n = e.target.closest('[data-nav]'); if (n) { navTo(n.dataset.nav); openSheet(false); return; }
+  const r = e.target.closest('.row'); if (r) select(r.dataset.id);
+});
+
+// ---------- boot ----------
+renderList();
+toast('지도 길 데이터를 불러오는 중…', 6000);
+for (const [id, ll] of Object.entries(FALLBACK)) POS[id] = ll;
+placeMarkers();
+loadOSM().then(d => {
+  if (!d) { toast('길 데이터를 못 불러왔어요. 표시와 구글 지도 길찾기는 쓸 수 있어요.', 5000); return; }
+  const m = matchPOIs(d.pois);
+  for (const [id, ll] of Object.entries(m.found)) POS[id] = ll;
+  G = buildGraph(d);
+  placeMarkers();
+  const plan = drawPlan();
+  if (!Object.keys(FALLBACK).length && Object.keys(POS).length) map.fitBounds(L.latLngBounds(Object.values(POS)), {padding: [30, 30]});
+  window.__dbg = `nodes ${G.nodes}, main ${G.size}, pois ${d.pois.length}, plan ${Math.round(plan || 0)} m\n` + m.report.join('\n') + '\n' + JSON.stringify(m.found);
+  toast('준비됐어요. 위에서 "내 위치"를 눌러 주세요.', 3000);
+  updateDistances(true);
+  if (!sel) renderList();
+});
+}
+</script>
+</body>
+</html>
