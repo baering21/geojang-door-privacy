@@ -31,6 +31,25 @@ a{color:inherit}
 .lbl{background:rgba(255,255,255,.92);border:0;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.2);font:700 12px 'Noto Sans KR',sans-serif;color:#13212E;padding:1px 6px}
 .lbl::before{display:none}
 .zlow .lbl{display:none}
+.zmid .lbl.lx{display:none}
+.lbl.lx{background:rgba(255,255,255,.8);font-weight:600;color:#4B5563}
+.mk.x.off{border-color:#D1D5DB}
+.ptools{display:flex;gap:8px;margin:0 0 6px}
+.ptools .ib{flex:1;min-height:42px}
+.ib.on{background:#13212E;color:#fff;border-color:#13212E}
+.ib.add,.btn.add{background:#E6F6F0;border-color:#B7E4D4;color:#0F766E}
+.row.ed{cursor:default}
+.tin{width:4.6em;text-align:center;font:700 16px 'Noto Sans KR',sans-serif;padding:7px 4px;border:1px solid var(--line);border-radius:8px;background:#fff;color:#13212E}
+.eb{display:flex;gap:4px;align-items:center}
+.eb small{color:var(--mute);font-size:12px}
+.mv{min-width:40px;min-height:40px;border-radius:9px;border:1px solid var(--line);background:#fff;font-size:14px}
+.mv:disabled{opacity:.3}
+.mv.del{color:#B91C1C}
+.leg{font-size:12px;color:var(--mute);padding:1px 0 1px 3.8em}
+.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:6px}
+.pk{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;min-height:48px;padding:8px 10px;border-radius:11px;border:1px solid var(--line);background:#fff;font-weight:700;font-size:14px}
+.pk small{font-weight:500;color:var(--mute);font-size:12px}
+.pk:disabled{opacity:.45}
 .me{width:18px;height:18px;border-radius:50%;background:#2563EB;border:3px solid #fff;box-shadow:0 0 0 6px rgba(37,99,235,.25)}
 .sheet{position:fixed;z-index:1001;left:0;right:0;bottom:0;height:46vh;display:flex;flex-direction:column;overflow:hidden;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -4px 22px rgba(0,0,0,.2);padding-bottom:env(safe-area-inset-bottom);transition:height .22s ease}
 .sheet.drag{transition:none}
@@ -98,8 +117,8 @@ a{color:inherit}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
-const D = {"R": {"A": {"badge": "A", "name": "아렌델 로열 뱅킷", "area": "판타지 스프링스", "tags": ["모바일오더 전용"], "main": "북유럽풍 세트 요리 · 팬케이크 · 핫초코", "recs": [{"n": "스뫼레브뢰 세트", "p": "¥2,300", "d": "로스트비프와 훈제 송어를 빵에 올린 북유럽식 오픈 샌드위치, 레물라드 소스"}, {"n": "브라운소스 미트볼 라이스 세트", "p": "¥2,300", "d": "미트볼 덮밥에 당근·감자·애호박"}, {"n": "핫초코 (링곤베리 & 휘핑)", "p": "¥800", "d": "겨울 한정 음료"}], "jp": "アレンデール・ロイヤルバンケット", "food": 409, "tag": "アレンデールロイヤルバンケット", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#E6DDF6\"/><rect x=\"-28\" y=\"-4\" width=\"56\" height=\"18\" rx=\"5\" fill=\"#8E5B34\"/><path d=\"M -26 -4 q 6 -8 13 0 q 6 -8 13 0 q 6 -8 13 0 q 6 -8 13 0\" fill=\"#7CC261\"/><path d=\"M -22 -10 Q -10 -24 2 -10 Z\" fill=\"#F28C6B\"/><path d=\"M 0 -10 Q 12 -26 24 -10 Z\" fill=\"#B5472F\"/><circle cx=\"-4\" cy=\"-16\" r=\"3\" fill=\"#FFF3C4\"/><\/svg>"}, "B": {"badge": "B", "name": "스너글리 더클링", "area": "판타지 스프링스", "tags": ["모바일오더 전용"], "main": "햄버거 세트 (감자튀김 또는 샐러드 + 음료)", "recs": [{"n": "더클링 드림 치즈버거 세트", "p": "¥1,490", "d": "베이컨을 섞은 소고기 패티와 볼로냐 소시지에 치즈, 스모키 소스"}, {"n": "프라이드 슈림프 버거 세트", "p": "¥1,490", "d": "꼬리 달린 큰 새우튀김에 비트로 물들인 분홍 타르타르 소스"}, {"n": "라푼젤의 매지컬 밀크티", "p": "¥850", "d": "홍차 시럽과 휘핑크림을 잘 섞어 마셔요"}], "jp": "スナグリーダックリング", "food": 413, "tag": "スナグリーダックリング", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#E6DDF6\"/><path d=\"M -26 -4 Q -26 -26 0 -26 Q 26 -26 26 -4 Z\" fill=\"#E9A23B\"/><ellipse cx=\"-10\" cy=\"-16\" rx=\"2.2\" ry=\"1.4\" fill=\"#FFF3D6\"/><ellipse cx=\"2\" cy=\"-19\" rx=\"2.2\" ry=\"1.4\" fill=\"#FFF3D6\"/><ellipse cx=\"12\" cy=\"-13\" rx=\"2.2\" ry=\"1.4\" fill=\"#FFF3D6\"/><path d=\"M -28 -2 q 7 6 14 0 q 7 6 14 0 q 7 6 14 0 q 7 6 14 0\" fill=\"none\" stroke=\"#5DB04A\" stroke-width=\"5\" stroke-linecap=\"round\"/><rect x=\"-27\" y=\"2\" width=\"54\" height=\"5\" rx=\"2\" fill=\"#F6C443\"/><rect x=\"-26\" y=\"7\" width=\"52\" height=\"10\" rx=\"5\" fill=\"#7A3E1D\"/><path d=\"M -25 18 L 25 18 Q 25 28 15 28 L -15 28 Q -25 28 -25 18 Z\" fill=\"#E9A23B\"/><\/svg>"}, "C": {"badge": "C", "name": "룩아웃 쿡아웃", "area": "판타지 스프링스", "tags": [], "main": "치킨 · 스낵 박스 · 브라우니", "recs": [{"n": "홀리데이 파티 버킷", "p": "¥2,800", "d": "훈제 치킨 레그, 치킨 텐더, 해초 튀김, 콘칩, BBQ 소스 (12/25까지)"}, {"n": "로스트 키즈 스낵박스 (버터카레 치킨)", "p": "¥900", "d": ""}, {"n": "프라이드치킨", "p": "¥800", "d": "12/25까지"}], "jp": "ルックアウト・クックアウト", "food": 414, "tag": "ルックアウトクックアウト", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#E6DDF6\"/><circle cx=\"-12\" cy=\"-14\" r=\"10\" fill=\"#C8742E\"/><circle cx=\"2\" cy=\"-18\" r=\"11\" fill=\"#C8742E\"/><circle cx=\"14\" cy=\"-12\" r=\"9\" fill=\"#C8742E\"/><path d=\"M -24 -8 L 24 -8 L 18 26 L -18 26 Z\" fill=\"#D93B3B\"/><path d=\"M -15 -8 L -9 -8 L -6.5 26 L -11.5 26 Z\" fill=\"white\"/><path d=\"M -3 -8 L 3 -8 L 2.5 26 L -2.5 26 Z\" fill=\"white\"/><path d=\"M 9 -8 L 15 -8 L 11.5 26 L 6.5 26 Z\" fill=\"white\"/><\/svg>"}, "D": {"badge": "D", "name": "유카탄 베이스캠프 그릴", "area": "로스트리버 델타", "tags": [], "main": "라이스볼 · 훈제 치킨 레그 · 수프", "recs": [{"n": "해시드비프 유카탄 라이스볼", "p": "¥1,300", "d": "해시드비프 덮밥에 뼈 있는 치킨·베이컨·달걀 (음료 세트 ¥1,580)"}, {"n": "스파이시 스모크 치킨 레그", "p": "¥800", "d": "매콤한 훈제 닭다리 1개"}, {"n": "콘 차우더", "p": "¥480", "d": "겨울 메뉴"}], "jp": "ユカタン・ベースキャンプ・グリル", "food": 459, "tag": "ユカタンベースキャンプグリル", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#D6ECD2\"/><path d=\"M -24 -2 Q -20 -22 0 -22 Q 20 -22 24 -2 Z\" fill=\"#8A4B2A\"/><circle cx=\"8\" cy=\"-12\" r=\"7\" fill=\"#FFF8E7\"/><circle cx=\"8\" cy=\"-12\" r=\"3.5\" fill=\"#F6B72E\"/><path d=\"M -30 -2 L 30 -2 Q 28 24 0 24 Q -28 24 -30 -2 Z\" fill=\"#3E7CB1\"/><rect x=\"-12\" y=\"24\" width=\"24\" height=\"5\" rx=\"2\" fill=\"#2F6390\"/><\/svg>"}, "E": {"badge": "E", "name": "미겔스 엘도라도 칸티나", "area": "로스트리버 델타", "tags": [], "main": "멕시코풍 메뉴 · 치킨 레그 · 포크 라이스 롤", "recs": [{"n": "스파이시 스모크 치킨 레그 세트", "p": "¥1,340", "d": "단품 ¥800"}, {"n": "포크 라이스 롤 세트", "p": "¥1,140", "d": "돼지고기로 밥을 감싼 롤 (단품 ¥600)"}, {"n": "콘칩 & 아보카도 딥", "p": "¥360", "d": ""}], "jp": "ミゲルズ・エルドラド・キャンティーナ", "food": 456, "tag": "ミゲルズエルドラドキャンティーナ", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#D6ECD2\"/><g transform=\"rotate(-35 0 0)\"><ellipse cx=\"-6\" cy=\"0\" rx=\"20\" ry=\"15\" fill=\"#C8742E\"/><ellipse cx=\"-10\" cy=\"-5\" rx=\"8\" ry=\"4\" fill=\"#E39A52\"/><rect x=\"10\" y=\"-3.5\" width=\"16\" height=\"7\" fill=\"#F4EDE2\"/><circle cx=\"28\" cy=\"-5\" r=\"5\" fill=\"#F4EDE2\"/><circle cx=\"28\" cy=\"5\" r=\"5\" fill=\"#F4EDE2\"/><\/g><\/svg>"}, "6": {"badge": "6", "name": "카스바 푸드코트", "area": "아라비안 코스트", "tags": ["12:00 점심 장소"], "main": "카레라이스 (비프·치킨·채소) · 난 · 탄두리 치킨", "recs": [{"n": "스페셜 콤비 카레라이스, 난 포함", "p": "¥1,550", "d": "중간 매운맛 비프 + 순한맛 치킨 카레를 한 번에 (25주년 한정)"}, {"n": "비프 카레라이스 (중간맛) / 치킨 카레라이스 (순한맛)", "p": "¥1,200 / ¥950", "d": ""}, {"n": "탄두리 치킨 1조각 · 난", "p": "각 ¥400", "d": "카레에 곁들이기 좋아요"}], "jp": "カスバ・フードコート", "food": 463, "tag": "カスバフードコート", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#F6E3BC\"/><ellipse cx=\"0\" cy=\"6\" rx=\"30\" ry=\"18\" fill=\"white\" stroke=\"#D9CBB4\" stroke-width=\"2\"/><path d=\"M -22 6 Q -18 -10 -2 -8 Q 2 4 -4 16 Q -18 18 -22 6 Z\" fill=\"#FFFDF5\" stroke=\"#EDE5D3\" stroke-width=\"1.5\"/><path d=\"M -2 -8 Q 20 -10 24 4 Q 22 18 -4 16 Q 4 4 -2 -8 Z\" fill=\"#B0641F\"/><circle cx=\"10\" cy=\"2\" r=\"3\" fill=\"#E8A04F\"/><circle cx=\"15\" cy=\"9\" r=\"2.5\" fill=\"#6FA84A\"/><\/svg>"}, "F": {"badge": "F", "name": "세바스찬의 칼립소 키친", "area": "머메이드 라군", "tags": [], "main": "피자 · 토르티야 샌드 · 차우더", "recs": [{"n": "소시지 미트소스 피자 세트", "p": "¥1,490", "d": "단품 ¥950"}, {"n": "토르티야 샌드 세트", "p": "¥1,420", "d": "칠리빈·양배추·과카몰리·잡곡 샐러드, 콘칩 곁들임"}, {"n": "시푸드 차우더 · 팝앤 슈림프", "p": "¥480 · ¥400", "d": ""}], "jp": "セバスチャンのカリプソキッチン", "food": 468, "tag": "カリプソキッチン", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#CFEAEE\"/><path d=\"M -24 -20 Q 0 -30 24 -20 L 0 28 Z\" fill=\"#F6C94E\"/><path d=\"M -24 -20 Q 0 -30 24 -20\" fill=\"none\" stroke=\"#C97B2B\" stroke-width=\"8\" stroke-linecap=\"round\"/><circle cx=\"-8\" cy=\"-10\" r=\"4.5\" fill=\"#C0392B\"/><circle cx=\"8\" cy=\"-8\" r=\"4.5\" fill=\"#C0392B\"/><circle cx=\"0\" cy=\"6\" r=\"4.5\" fill=\"#C0392B\"/><\/svg>"}, "G": {"badge": "G", "name": "볼케이니아 레스토랑", "area": "미스테리어스 아일랜드", "tags": [], "main": "중식 — 볶음밥 · 새우칠리 · 마파두부 · 딤섬", "recs": [{"n": "새우 완탕면", "p": "¥1,480", "d": "오마르 새우로 낸 진한 백탕 국물, 조림 달걀"}, {"n": "마파두부 앙카케 볶음밥", "p": "¥1,280", "d": "볶음밥 위에 걸쭉한 마파두부"}, {"n": "볼케이니아 세트", "p": "¥2,380", "d": ""}], "jp": "ヴォルケイニア・レストラン", "food": 418, "tag": "ヴォルケイニアレストラン", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#EBD8C6\"/><line x1=\"4\" y1=\"-30\" x2=\"18\" y2=\"-4\" stroke=\"#8B5A2B\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><line x1=\"12\" y1=\"-32\" x2=\"24\" y2=\"-6\" stroke=\"#8B5A2B\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><path d=\"M -20 -6 q 5 -8 10 0 q 5 -8 10 0 q 5 -8 10 0\" fill=\"none\" stroke=\"#F2CF7A\" stroke-width=\"4\" stroke-linecap=\"round\"/><path d=\"M -30 -4 L 30 -4 Q 28 24 0 24 Q -28 24 -30 -4 Z\" fill=\"#D64545\"/><rect x=\"-12\" y=\"24\" width=\"24\" height=\"5\" rx=\"2\" fill=\"#B83232\"/><\/svg>"}, "H": {"badge": "H", "name": "카페 포르토피노", "area": "메디테레니안 하버", "tags": ["트레이에 담아 계산"], "main": "로스트 치킨 · 그라탱 · 이탈리안", "recs": [{"n": "로스트 치킨", "p": "¥1,850", "d": "이 식당의 기본 메인"}, {"n": "시푸드 펜네 그라탱", "p": "¥1,680", "d": ""}, {"n": "로스트비프 발사믹 소스, 트러플향 매시드 포테이토", "p": "¥2,000", "d": "12/25까지"}], "jp": "カフェ・ポルトフィーノ", "food": 400, "tag": "カフェポルトフィーノ", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#DCEAF6\"/><ellipse cx=\"0\" cy=\"14\" rx=\"30\" ry=\"9\" fill=\"white\" stroke=\"#D9CBB4\" stroke-width=\"2\"/><path d=\"M -22 10 Q -24 -18 0 -18 Q 24 -18 22 10 Z\" fill=\"#C8742E\"/><ellipse cx=\"-6\" cy=\"-8\" rx=\"9\" ry=\"4\" fill=\"#E39A52\"/><circle cx=\"24\" cy=\"-14\" r=\"4\" fill=\"#F4EDE2\"/><circle cx=\"-24\" cy=\"-14\" r=\"4\" fill=\"#F4EDE2\"/><line x1=\"18\" y1=\"-8\" x2=\"23\" y2=\"-13\" stroke=\"#F4EDE2\" stroke-width=\"4\"/><line x1=\"-18\" y1=\"-8\" x2=\"-23\" y2=\"-13\" stroke=\"#F4EDE2\" stroke-width=\"4\"/><\/svg>"}, "I": {"badge": "I", "name": "잠비니 브라더스 리스토란테", "area": "메디테레니안 하버", "tags": [], "main": "스파게티 · 피자", "recs": [{"n": "미트볼 스파게티", "p": "¥1,200", "d": ""}, {"n": "시푸드 피자 (달걀 & 송어)", "p": "¥1,400", "d": ""}, {"n": "시푸드 카르보나라 (트러플향) · 피자 마르게리타", "p": "¥1,200 · ¥750", "d": "25주년 한정"}], "jp": "ザンビーニ・ブラザーズ・リストランテ", "food": 403, "tag": "ザンビーニブラザーズリストランテ", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#DCEAF6\"/><ellipse cx=\"0\" cy=\"10\" rx=\"32\" ry=\"16\" fill=\"white\" stroke=\"#D9CBB4\" stroke-width=\"2\"/><path d=\"M -20 8 q 5 -10 10 0 q 5 -10 10 0 q 5 -10 10 0 q 5 -10 10 0\" fill=\"none\" stroke=\"#F2CF7A\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M -16 14 q 5 -8 10 0 q 5 -8 10 0 q 5 -8 10 0\" fill=\"none\" stroke=\"#EFC260\" stroke-width=\"5\" stroke-linecap=\"round\"/><circle cx=\"-8\" cy=\"-2\" r=\"6\" fill=\"#9C3D24\"/><circle cx=\"6\" cy=\"-4\" r=\"6\" fill=\"#9C3D24\"/><circle cx=\"0\" cy=\"6\" r=\"6\" fill=\"#9C3D24\"/><\/svg>"}, "J": {"badge": "J", "name": "뉴욕 델리", "area": "아메리칸 워터프런트", "tags": [], "main": "샌드위치 세트 · 수프 · 치즈케이크", "recs": [{"n": "루벤 핫샌드", "p": "¥1,180", "d": "따뜻하게 데운 샌드위치 (세트 ¥1,720)"}, {"n": "데니시 샌드", "p": "¥1,090", "d": "세트 ¥1,630"}, {"n": "미네스트로네 (로스트치킨) · 치즈케이크", "p": "¥400 · ¥700", "d": ""}], "jp": "ニューヨーク・デリ", "food": 422, "tag": "ニューヨークデリ", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#F3D9D2\"/><path d=\"M -26 20 L 26 20 L -4 -26 Z\" fill=\"#E7BE7A\"/><path d=\"M -24 12 L 20 12\" stroke=\"#5DB04A\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M -22 5 L 16 5\" stroke=\"#C8553D\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M -26 20 L 26 20 L -4 -26 Z\" fill=\"none\" stroke=\"#C99A55\" stroke-width=\"3\" stroke-linejoin=\"round\"/><\/svg>"}}, "order": ["A", "B", "C", "D", "E", "6", "F", "G", "H", "I", "J"], "ST": {"s1": {"n": 1, "t": "9:00", "name": "입장", "note": "앱에서 DPA① 프로즌 바로 구매", "q": "東京ディズニーシー 入口", "extra": {"n": 11, "t": "16:15", "name": "간식·기념품 → 17:10 퇴장", "note": "입구 밖 로커 → 17:45 리무진 ④번 승강장"}}, "s2": {"n": 2, "t": "9:15", "name": "라푼젤의 랜턴 페스티벌", "note": "오픈 직후 줄 서기", "q": "ラプンツェルのランタンフェスティバル 東京ディズニーシー"}, "s3": {"n": 3, "t": "9:50", "name": "피터팬의 네버랜드 어드벤처", "note": "10:00 DPA② 센터 오브 디 어스 구매", "q": "ピーターパンのネバーランドアドベンチャー 東京ディズニーシー"}, "s4": {"n": 4, "t": "10:15", "name": "인디아나 존스 어드벤처", "note": "싱글라이더 · 바로 옆 레이징 스피릿도 가능 · 11:00 DPA③ 타워 오브 테러 구매", "q": "インディ・ジョーンズ・アドベンチャー 東京ディズニーシー"}, "s5": {"n": 5, "t": "11:30", "name": "안나와 엘사의 프로즌 저니", "note": "DPA로 탑승", "q": "アナとエルサのフローズンジャーニー 東京ディズニーシー"}, "s7": {"n": 7, "t": "13:30", "name": "센터 오브 디 어스", "note": "DPA로 탑승", "q": "センター・オブ・ジ・アース 東京ディズニーシー"}, "s8": {"n": 8, "t": "14:00", "name": "하버 쇼", "note": "메디테레니안 하버 물가에서 관람", "q": "メディテレーニアンハーバー 東京ディズニーシー"}, "s9": {"n": 9, "t": "14:40", "name": "토이스토리 매니아", "note": "대기가 길면 하버의 곤돌라로 대체", "q": "トイ・ストーリー・マニア 東京ディズニーシー"}, "s10": {"n": 10, "t": "15:30", "name": "타워 오브 테러", "note": "DPA로 탑승", "q": "タワー・オブ・テラー 東京ディズニーシー"}}, "TL": [{"id": "s1", "n": 1, "t": "9:00", "name": "입장", "note": "앱에서 DPA① 프로즌 바로 구매", "q": "東京ディズニーシー 入口"}, {"id": "s2", "n": 2, "t": "9:15", "name": "라푼젤의 랜턴 페스티벌", "note": "오픈 직후 줄 서기", "q": "ラプンツェルのランタンフェスティバル 東京ディズニーシー"}, {"id": "s3", "n": 3, "t": "9:50", "name": "피터팬의 네버랜드 어드벤처", "note": "10:00 DPA② 센터 오브 디 어스 구매", "q": "ピーターパンのネバーランドアドベンチャー 東京ディズニーシー"}, {"id": "s4", "n": 4, "t": "10:15", "name": "인디아나 존스 어드벤처", "note": "싱글라이더 · 바로 옆 레이징 스피릿도 가능 · 11:00 DPA③ 타워 오브 테러 구매", "q": "インディ・ジョーンズ・アドベンチャー 東京ディズニーシー"}, {"id": "s5", "n": 5, "t": "11:30", "name": "안나와 엘사의 프로즌 저니", "note": "DPA로 탑승", "q": "アナとエルサのフローズンジャーニー 東京ディズニーシー"}, {"id": "6", "n": 6, "t": "12:00", "name": "카스바 푸드코트 (점심)", "note": "카레라이스 · 난", "q": "カスバ・フードコート 東京ディズニーシー"}, {"id": "s7", "n": 7, "t": "13:30", "name": "센터 오브 디 어스", "note": "DPA로 탑승", "q": "センター・オブ・ジ・アース 東京ディズニーシー"}, {"id": "s8", "n": 8, "t": "14:00", "name": "하버 쇼", "note": "메디테레니안 하버 물가에서 관람", "q": "メディテレーニアンハーバー 東京ディズニーシー"}, {"id": "s9", "n": 9, "t": "14:40", "name": "토이스토리 매니아", "note": "대기가 길면 하버의 곤돌라로 대체", "q": "トイ・ストーリー・マニア 東京ディズニーシー"}, {"id": "s10", "n": 10, "t": "15:30", "name": "타워 오브 테러", "note": "DPA로 탑승", "q": "タワー・オブ・テラー 東京ディズニーシー"}, {"id": "s1", "n": 11, "t": "16:15", "name": "간식·기념품 → 17:10 퇴장", "note": "입구 밖 로커 → 17:45 리무진 ④번 승강장", "q": "東京ディズニーシー 入口"}], "PAT": {"s1": {"p": ["ディズニーシー・プラザ", "ディズニーシープラザ", "DisneySea Plaza"], "cat": "any", "alt": ["東京ディズニーシー・ステーション", "Tokyo DisneySea Station"]}, "s2": {"p": ["ラプンツェルのランタンフェスティバル", "ランタンフェスティバル", "Lantern Festival"], "cat": "ride", "alt": []}, "s3": {"p": ["ネバーランドアドベンチャー", "ネバーランド・アドベンチャー", "Never Land Adventure", "Neverland Adventure"], "cat": "ride", "alt": []}, "s4": {"p": ["インディ・ジョーンズ", "インディジョーンズ", "Indiana Jones"], "cat": "ride", "alt": []}, "s5": {"p": ["フローズンジャーニー", "フローズン・ジャーニー", "Frozen Journey"], "cat": "ride", "alt": []}, "s7": {"p": ["センター・オブ・ジ・アース", "センターオブジアース", "Center of the Earth"], "cat": "ride", "alt": []}, "s8": {"p": ["メディテレーニアンハーバー", "メディテレーニアン・ハーバー", "Mediterranean Harbor"], "cat": "any", "alt": []}, "s9": {"p": ["トイ・ストーリー・マニア", "トイストーリーマニア", "Toy Story Mania"], "cat": "ride", "alt": []}, "s10": {"p": ["タワー・オブ・テラー", "タワーオブテラー", "Tower of Terror"], "cat": "ride", "alt": []}, "x1": {"p": ["レイジングスピリッツ", "レイジング・スピリッツ", "Raging Spirits"], "cat": "ride", "alt": []}, "x2": {"p": ["ヴェネツィアン・ゴンドラ", "ヴェネツィアンゴンドラ", "Venetian Gondola"], "cat": "ride", "alt": []}, "A": {"p": ["アレンデール・ロイヤルバンケット", "ロイヤルバンケット", "Royal Banquet of Arendelle", "Arendelle"], "cat": "food", "alt": []}, "B": {"p": ["スナグリーダックリング", "スナグリー・ダックリング", "Snuggly Duckling"], "cat": "food", "alt": []}, "C": {"p": ["ルックアウト・クックアウト", "ルックアウトクックアウト", "Lookout Cookout"], "cat": "food", "alt": []}, "D": {"p": ["ユカタン・ベースキャンプ・グリル", "ユカタンベースキャンプ", "Yucatan Base Camp"], "cat": "food", "alt": []}, "E": {"p": ["ミゲルズ・エルドラド", "ミゲルズエルドラド", "Miguel's El Dorado", "Miguels El Dorado"], "cat": "food", "alt": []}, "6": {"p": ["カスバ・フードコート", "カスバフードコート", "Casbah Food Court"], "cat": "food", "alt": []}, "F": {"p": ["カリプソキッチン", "カリプソ・キッチン", "Calypso Kitchen"], "cat": "food", "alt": []}, "G": {"p": ["ヴォルケイニア", "Vulcania"], "cat": "food", "alt": []}, "H": {"p": ["カフェ・ポルトフィーノ", "カフェポルトフィーノ", "Cafe Portofino", "Café Portofino"], "cat": "food", "alt": []}, "I": {"p": ["ザンビーニ", "Zambini"], "cat": "food", "alt": []}, "J": {"p": ["ニューヨーク・デリ", "ニューヨークデリ", "New York Deli"], "cat": "food", "alt": []}}, "SHORT": {"s1": "입구", "s2": "라푼젤", "s3": "피터팬", "s4": "인디 존스", "s5": "프로즌", "s7": "센터 오브 디 어스", "s8": "하버 쇼", "s9": "토이스토리", "s10": "타워 오브 테러", "x1": "레이징 스피릿(대체)", "x2": "곤돌라(대체)", "A": "아렌델 뱅킷", "B": "스너글리 더클링", "C": "룩아웃 쿡아웃", "D": "유카탄 그릴", "E": "미겔스", "6": "카스바 (점심)", "F": "칼립소 키친", "G": "볼케이니아", "H": "포르토피노", "I": "잠비니", "J": "뉴욕 델리"}};
-const FALLBACK = {"6": [35.6284612, 139.8826949], "s1": [35.6270019, 139.8889027], "s2": [35.6290133, 139.879356], "s3": [35.6281911, 139.8790388], "s4": [35.6267129, 139.8806129], "s5": [35.6296415, 139.8774938], "s7": [35.6257704, 139.8840802], "s8": [35.6264517, 139.8869221], "s9": [35.624602, 139.888998], "s10": [35.6240957, 139.8882684], "x1": [35.6277106, 139.8809157], "x2": [35.6260583, 139.8878637], "A": [35.6294134, 139.8780617], "B": [35.6291282, 139.8786303], "C": [35.6282447, 139.8782509], "D": [35.6272493, 139.8812335], "E": [35.6263852, 139.8821761], "F": [35.6265587, 139.8826341], "G": [35.6266836, 139.8842768], "H": [35.6270253, 139.8870537], "I": [35.6271404, 139.8862123], "J": [35.6253888, 139.8878656]};
+const D = {"R": {"A": {"badge": "A", "name": "아렌델 로열 뱅킷", "area": "판타지 스프링스", "tags": ["모바일오더 전용"], "main": "북유럽풍 세트 요리 · 팬케이크 · 핫초코", "recs": [{"n": "스뫼레브뢰 세트", "p": "¥2,300", "d": "로스트비프와 훈제 송어를 빵에 올린 북유럽식 오픈 샌드위치, 레물라드 소스"}, {"n": "브라운소스 미트볼 라이스 세트", "p": "¥2,300", "d": "미트볼 덮밥에 당근·감자·애호박"}, {"n": "핫초코 (링곤베리 & 휘핑)", "p": "¥800", "d": "겨울 한정 음료"}], "jp": "アレンデール・ロイヤルバンケット", "food": 409, "tag": "アレンデールロイヤルバンケット", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#E6DDF6\"/><rect x=\"-28\" y=\"-4\" width=\"56\" height=\"18\" rx=\"5\" fill=\"#8E5B34\"/><path d=\"M -26 -4 q 6 -8 13 0 q 6 -8 13 0 q 6 -8 13 0 q 6 -8 13 0\" fill=\"#7CC261\"/><path d=\"M -22 -10 Q -10 -24 2 -10 Z\" fill=\"#F28C6B\"/><path d=\"M 0 -10 Q 12 -26 24 -10 Z\" fill=\"#B5472F\"/><circle cx=\"-4\" cy=\"-16\" r=\"3\" fill=\"#FFF3C4\"/><\/svg>"}, "B": {"badge": "B", "name": "스너글리 더클링", "area": "판타지 스프링스", "tags": ["모바일오더 전용"], "main": "햄버거 세트 (감자튀김 또는 샐러드 + 음료)", "recs": [{"n": "더클링 드림 치즈버거 세트", "p": "¥1,490", "d": "베이컨을 섞은 소고기 패티와 볼로냐 소시지에 치즈, 스모키 소스"}, {"n": "프라이드 슈림프 버거 세트", "p": "¥1,490", "d": "꼬리 달린 큰 새우튀김에 비트로 물들인 분홍 타르타르 소스"}, {"n": "라푼젤의 매지컬 밀크티", "p": "¥850", "d": "홍차 시럽과 휘핑크림을 잘 섞어 마셔요"}], "jp": "スナグリーダックリング", "food": 413, "tag": "スナグリーダックリング", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#E6DDF6\"/><path d=\"M -26 -4 Q -26 -26 0 -26 Q 26 -26 26 -4 Z\" fill=\"#E9A23B\"/><ellipse cx=\"-10\" cy=\"-16\" rx=\"2.2\" ry=\"1.4\" fill=\"#FFF3D6\"/><ellipse cx=\"2\" cy=\"-19\" rx=\"2.2\" ry=\"1.4\" fill=\"#FFF3D6\"/><ellipse cx=\"12\" cy=\"-13\" rx=\"2.2\" ry=\"1.4\" fill=\"#FFF3D6\"/><path d=\"M -28 -2 q 7 6 14 0 q 7 6 14 0 q 7 6 14 0 q 7 6 14 0\" fill=\"none\" stroke=\"#5DB04A\" stroke-width=\"5\" stroke-linecap=\"round\"/><rect x=\"-27\" y=\"2\" width=\"54\" height=\"5\" rx=\"2\" fill=\"#F6C443\"/><rect x=\"-26\" y=\"7\" width=\"52\" height=\"10\" rx=\"5\" fill=\"#7A3E1D\"/><path d=\"M -25 18 L 25 18 Q 25 28 15 28 L -15 28 Q -25 28 -25 18 Z\" fill=\"#E9A23B\"/><\/svg>"}, "C": {"badge": "C", "name": "룩아웃 쿡아웃", "area": "판타지 스프링스", "tags": [], "main": "치킨 · 스낵 박스 · 브라우니", "recs": [{"n": "홀리데이 파티 버킷", "p": "¥2,800", "d": "훈제 치킨 레그, 치킨 텐더, 해초 튀김, 콘칩, BBQ 소스 (12/25까지)"}, {"n": "로스트 키즈 스낵박스 (버터카레 치킨)", "p": "¥900", "d": ""}, {"n": "프라이드치킨", "p": "¥800", "d": "12/25까지"}], "jp": "ルックアウト・クックアウト", "food": 414, "tag": "ルックアウトクックアウト", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#E6DDF6\"/><circle cx=\"-12\" cy=\"-14\" r=\"10\" fill=\"#C8742E\"/><circle cx=\"2\" cy=\"-18\" r=\"11\" fill=\"#C8742E\"/><circle cx=\"14\" cy=\"-12\" r=\"9\" fill=\"#C8742E\"/><path d=\"M -24 -8 L 24 -8 L 18 26 L -18 26 Z\" fill=\"#D93B3B\"/><path d=\"M -15 -8 L -9 -8 L -6.5 26 L -11.5 26 Z\" fill=\"white\"/><path d=\"M -3 -8 L 3 -8 L 2.5 26 L -2.5 26 Z\" fill=\"white\"/><path d=\"M 9 -8 L 15 -8 L 11.5 26 L 6.5 26 Z\" fill=\"white\"/><\/svg>"}, "D": {"badge": "D", "name": "유카탄 베이스캠프 그릴", "area": "로스트리버 델타", "tags": [], "main": "라이스볼 · 훈제 치킨 레그 · 수프", "recs": [{"n": "해시드비프 유카탄 라이스볼", "p": "¥1,300", "d": "해시드비프 덮밥에 뼈 있는 치킨·베이컨·달걀 (음료 세트 ¥1,580)"}, {"n": "스파이시 스모크 치킨 레그", "p": "¥800", "d": "매콤한 훈제 닭다리 1개"}, {"n": "콘 차우더", "p": "¥480", "d": "겨울 메뉴"}], "jp": "ユカタン・ベースキャンプ・グリル", "food": 459, "tag": "ユカタンベースキャンプグリル", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#D6ECD2\"/><path d=\"M -24 -2 Q -20 -22 0 -22 Q 20 -22 24 -2 Z\" fill=\"#8A4B2A\"/><circle cx=\"8\" cy=\"-12\" r=\"7\" fill=\"#FFF8E7\"/><circle cx=\"8\" cy=\"-12\" r=\"3.5\" fill=\"#F6B72E\"/><path d=\"M -30 -2 L 30 -2 Q 28 24 0 24 Q -28 24 -30 -2 Z\" fill=\"#3E7CB1\"/><rect x=\"-12\" y=\"24\" width=\"24\" height=\"5\" rx=\"2\" fill=\"#2F6390\"/><\/svg>"}, "E": {"badge": "E", "name": "미겔스 엘도라도 칸티나", "area": "로스트리버 델타", "tags": [], "main": "멕시코풍 메뉴 · 치킨 레그 · 포크 라이스 롤", "recs": [{"n": "스파이시 스모크 치킨 레그 세트", "p": "¥1,340", "d": "단품 ¥800"}, {"n": "포크 라이스 롤 세트", "p": "¥1,140", "d": "돼지고기로 밥을 감싼 롤 (단품 ¥600)"}, {"n": "콘칩 & 아보카도 딥", "p": "¥360", "d": ""}], "jp": "ミゲルズ・エルドラド・キャンティーナ", "food": 456, "tag": "ミゲルズエルドラドキャンティーナ", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#D6ECD2\"/><g transform=\"rotate(-35 0 0)\"><ellipse cx=\"-6\" cy=\"0\" rx=\"20\" ry=\"15\" fill=\"#C8742E\"/><ellipse cx=\"-10\" cy=\"-5\" rx=\"8\" ry=\"4\" fill=\"#E39A52\"/><rect x=\"10\" y=\"-3.5\" width=\"16\" height=\"7\" fill=\"#F4EDE2\"/><circle cx=\"28\" cy=\"-5\" r=\"5\" fill=\"#F4EDE2\"/><circle cx=\"28\" cy=\"5\" r=\"5\" fill=\"#F4EDE2\"/><\/g><\/svg>"}, "6": {"badge": "6", "name": "카스바 푸드코트", "area": "아라비안 코스트", "tags": ["12:00 점심 장소"], "main": "카레라이스 (비프·치킨·채소) · 난 · 탄두리 치킨", "recs": [{"n": "스페셜 콤비 카레라이스, 난 포함", "p": "¥1,550", "d": "중간 매운맛 비프 + 순한맛 치킨 카레를 한 번에 (25주년 한정)"}, {"n": "비프 카레라이스 (중간맛) / 치킨 카레라이스 (순한맛)", "p": "¥1,200 / ¥950", "d": ""}, {"n": "탄두리 치킨 1조각 · 난", "p": "각 ¥400", "d": "카레에 곁들이기 좋아요"}], "jp": "カスバ・フードコート", "food": 463, "tag": "カスバフードコート", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#F6E3BC\"/><ellipse cx=\"0\" cy=\"6\" rx=\"30\" ry=\"18\" fill=\"white\" stroke=\"#D9CBB4\" stroke-width=\"2\"/><path d=\"M -22 6 Q -18 -10 -2 -8 Q 2 4 -4 16 Q -18 18 -22 6 Z\" fill=\"#FFFDF5\" stroke=\"#EDE5D3\" stroke-width=\"1.5\"/><path d=\"M -2 -8 Q 20 -10 24 4 Q 22 18 -4 16 Q 4 4 -2 -8 Z\" fill=\"#B0641F\"/><circle cx=\"10\" cy=\"2\" r=\"3\" fill=\"#E8A04F\"/><circle cx=\"15\" cy=\"9\" r=\"2.5\" fill=\"#6FA84A\"/><\/svg>"}, "F": {"badge": "F", "name": "세바스찬의 칼립소 키친", "area": "머메이드 라군", "tags": [], "main": "피자 · 토르티야 샌드 · 차우더", "recs": [{"n": "소시지 미트소스 피자 세트", "p": "¥1,490", "d": "단품 ¥950"}, {"n": "토르티야 샌드 세트", "p": "¥1,420", "d": "칠리빈·양배추·과카몰리·잡곡 샐러드, 콘칩 곁들임"}, {"n": "시푸드 차우더 · 팝앤 슈림프", "p": "¥480 · ¥400", "d": ""}], "jp": "セバスチャンのカリプソキッチン", "food": 468, "tag": "カリプソキッチン", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#CFEAEE\"/><path d=\"M -24 -20 Q 0 -30 24 -20 L 0 28 Z\" fill=\"#F6C94E\"/><path d=\"M -24 -20 Q 0 -30 24 -20\" fill=\"none\" stroke=\"#C97B2B\" stroke-width=\"8\" stroke-linecap=\"round\"/><circle cx=\"-8\" cy=\"-10\" r=\"4.5\" fill=\"#C0392B\"/><circle cx=\"8\" cy=\"-8\" r=\"4.5\" fill=\"#C0392B\"/><circle cx=\"0\" cy=\"6\" r=\"4.5\" fill=\"#C0392B\"/><\/svg>"}, "G": {"badge": "G", "name": "볼케이니아 레스토랑", "area": "미스테리어스 아일랜드", "tags": [], "main": "중식 — 볶음밥 · 새우칠리 · 마파두부 · 딤섬", "recs": [{"n": "새우 완탕면", "p": "¥1,480", "d": "오마르 새우로 낸 진한 백탕 국물, 조림 달걀"}, {"n": "마파두부 앙카케 볶음밥", "p": "¥1,280", "d": "볶음밥 위에 걸쭉한 마파두부"}, {"n": "볼케이니아 세트", "p": "¥2,380", "d": ""}], "jp": "ヴォルケイニア・レストラン", "food": 418, "tag": "ヴォルケイニアレストラン", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#EBD8C6\"/><line x1=\"4\" y1=\"-30\" x2=\"18\" y2=\"-4\" stroke=\"#8B5A2B\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><line x1=\"12\" y1=\"-32\" x2=\"24\" y2=\"-6\" stroke=\"#8B5A2B\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><path d=\"M -20 -6 q 5 -8 10 0 q 5 -8 10 0 q 5 -8 10 0\" fill=\"none\" stroke=\"#F2CF7A\" stroke-width=\"4\" stroke-linecap=\"round\"/><path d=\"M -30 -4 L 30 -4 Q 28 24 0 24 Q -28 24 -30 -4 Z\" fill=\"#D64545\"/><rect x=\"-12\" y=\"24\" width=\"24\" height=\"5\" rx=\"2\" fill=\"#B83232\"/><\/svg>"}, "H": {"badge": "H", "name": "카페 포르토피노", "area": "메디테레니안 하버", "tags": ["트레이에 담아 계산"], "main": "로스트 치킨 · 그라탱 · 이탈리안", "recs": [{"n": "로스트 치킨", "p": "¥1,850", "d": "이 식당의 기본 메인"}, {"n": "시푸드 펜네 그라탱", "p": "¥1,680", "d": ""}, {"n": "로스트비프 발사믹 소스, 트러플향 매시드 포테이토", "p": "¥2,000", "d": "12/25까지"}], "jp": "カフェ・ポルトフィーノ", "food": 400, "tag": "カフェポルトフィーノ", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#DCEAF6\"/><ellipse cx=\"0\" cy=\"14\" rx=\"30\" ry=\"9\" fill=\"white\" stroke=\"#D9CBB4\" stroke-width=\"2\"/><path d=\"M -22 10 Q -24 -18 0 -18 Q 24 -18 22 10 Z\" fill=\"#C8742E\"/><ellipse cx=\"-6\" cy=\"-8\" rx=\"9\" ry=\"4\" fill=\"#E39A52\"/><circle cx=\"24\" cy=\"-14\" r=\"4\" fill=\"#F4EDE2\"/><circle cx=\"-24\" cy=\"-14\" r=\"4\" fill=\"#F4EDE2\"/><line x1=\"18\" y1=\"-8\" x2=\"23\" y2=\"-13\" stroke=\"#F4EDE2\" stroke-width=\"4\"/><line x1=\"-18\" y1=\"-8\" x2=\"-23\" y2=\"-13\" stroke=\"#F4EDE2\" stroke-width=\"4\"/><\/svg>"}, "I": {"badge": "I", "name": "잠비니 브라더스 리스토란테", "area": "메디테레니안 하버", "tags": [], "main": "스파게티 · 피자", "recs": [{"n": "미트볼 스파게티", "p": "¥1,200", "d": ""}, {"n": "시푸드 피자 (달걀 & 송어)", "p": "¥1,400", "d": ""}, {"n": "시푸드 카르보나라 (트러플향) · 피자 마르게리타", "p": "¥1,200 · ¥750", "d": "25주년 한정"}], "jp": "ザンビーニ・ブラザーズ・リストランテ", "food": 403, "tag": "ザンビーニブラザーズリストランテ", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#DCEAF6\"/><ellipse cx=\"0\" cy=\"10\" rx=\"32\" ry=\"16\" fill=\"white\" stroke=\"#D9CBB4\" stroke-width=\"2\"/><path d=\"M -20 8 q 5 -10 10 0 q 5 -10 10 0 q 5 -10 10 0 q 5 -10 10 0\" fill=\"none\" stroke=\"#F2CF7A\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M -16 14 q 5 -8 10 0 q 5 -8 10 0 q 5 -8 10 0\" fill=\"none\" stroke=\"#EFC260\" stroke-width=\"5\" stroke-linecap=\"round\"/><circle cx=\"-8\" cy=\"-2\" r=\"6\" fill=\"#9C3D24\"/><circle cx=\"6\" cy=\"-4\" r=\"6\" fill=\"#9C3D24\"/><circle cx=\"0\" cy=\"6\" r=\"6\" fill=\"#9C3D24\"/><\/svg>"}, "J": {"badge": "J", "name": "뉴욕 델리", "area": "아메리칸 워터프런트", "tags": [], "main": "샌드위치 세트 · 수프 · 치즈케이크", "recs": [{"n": "루벤 핫샌드", "p": "¥1,180", "d": "따뜻하게 데운 샌드위치 (세트 ¥1,720)"}, {"n": "데니시 샌드", "p": "¥1,090", "d": "세트 ¥1,630"}, {"n": "미네스트로네 (로스트치킨) · 치즈케이크", "p": "¥400 · ¥700", "d": ""}], "jp": "ニューヨーク・デリ", "food": 422, "tag": "ニューヨークデリ", "icon": "<svg viewBox=\"-50 -50 100 100\" aria-hidden=\"true\"><circle r=\"48\" fill=\"#F3D9D2\"/><path d=\"M -26 20 L 26 20 L -4 -26 Z\" fill=\"#E7BE7A\"/><path d=\"M -24 12 L 20 12\" stroke=\"#5DB04A\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M -22 5 L 16 5\" stroke=\"#C8553D\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M -26 20 L 26 20 L -4 -26 Z\" fill=\"none\" stroke=\"#C99A55\" stroke-width=\"3\" stroke-linejoin=\"round\"/><\/svg>"}}, "order": ["A", "B", "C", "D", "E", "6", "F", "G", "H", "I", "J"], "ST": {"s1": {"n": 1, "t": "9:00", "name": "입장", "note": "앱에서 DPA① 프로즌 바로 구매", "q": "東京ディズニーシー 入口", "extra": {"n": 11, "t": "16:15", "name": "간식·기념품 → 17:10 퇴장", "note": "입구 밖 로커 → 17:45 리무진 ④번 승강장"}}, "s2": {"n": 2, "t": "9:15", "name": "라푼젤의 랜턴 페스티벌", "note": "오픈 직후 줄 서기", "q": "ラプンツェルのランタンフェスティバル 東京ディズニーシー"}, "s3": {"n": 3, "t": "9:50", "name": "피터팬의 네버랜드 어드벤처", "note": "10:00 DPA② 센터 오브 디 어스 구매", "q": "ピーターパンのネバーランドアドベンチャー 東京ディズニーシー"}, "s4": {"n": 4, "t": "10:15", "name": "인디아나 존스 어드벤처", "note": "싱글라이더 · 바로 옆 레이징 스피릿도 가능 · 11:00 DPA③ 타워 오브 테러 구매", "q": "インディ・ジョーンズ・アドベンチャー 東京ディズニーシー"}, "s5": {"n": 5, "t": "11:30", "name": "안나와 엘사의 프로즌 저니", "note": "DPA로 탑승", "q": "アナとエルサのフローズンジャーニー 東京ディズニーシー"}, "s7": {"n": 7, "t": "13:30", "name": "센터 오브 디 어스", "note": "DPA로 탑승", "q": "センター・オブ・ジ・アース 東京ディズニーシー"}, "s8": {"n": 8, "t": "14:00", "name": "하버 쇼", "note": "메디테레니안 하버 물가에서 관람", "q": "メディテレーニアンハーバー 東京ディズニーシー"}, "s9": {"n": 9, "t": "14:40", "name": "토이스토리 매니아", "note": "대기가 길면 하버의 곤돌라로 대체", "q": "トイ・ストーリー・マニア 東京ディズニーシー"}, "s10": {"n": 10, "t": "15:30", "name": "타워 오브 테러", "note": "DPA로 탑승", "q": "タワー・オブ・テラー 東京ディズニーシー"}}, "TL": [{"id": "s1", "n": 1, "t": "9:00", "name": "입장", "note": "앱에서 DPA① 프로즌 바로 구매", "q": "東京ディズニーシー 入口"}, {"id": "s2", "n": 2, "t": "9:15", "name": "라푼젤의 랜턴 페스티벌", "note": "오픈 직후 줄 서기", "q": "ラプンツェルのランタンフェスティバル 東京ディズニーシー"}, {"id": "s3", "n": 3, "t": "9:50", "name": "피터팬의 네버랜드 어드벤처", "note": "10:00 DPA② 센터 오브 디 어스 구매", "q": "ピーターパンのネバーランドアドベンチャー 東京ディズニーシー"}, {"id": "s4", "n": 4, "t": "10:15", "name": "인디아나 존스 어드벤처", "note": "싱글라이더 · 바로 옆 레이징 스피릿도 가능 · 11:00 DPA③ 타워 오브 테러 구매", "q": "インディ・ジョーンズ・アドベンチャー 東京ディズニーシー"}, {"id": "s5", "n": 5, "t": "11:30", "name": "안나와 엘사의 프로즌 저니", "note": "DPA로 탑승", "q": "アナとエルサのフローズンジャーニー 東京ディズニーシー"}, {"id": "6", "n": 6, "t": "12:00", "name": "카스바 푸드코트 (점심)", "note": "카레라이스 · 난", "q": "カスバ・フードコート 東京ディズニーシー"}, {"id": "s7", "n": 7, "t": "13:30", "name": "센터 오브 디 어스", "note": "DPA로 탑승", "q": "センター・オブ・ジ・アース 東京ディズニーシー"}, {"id": "s8", "n": 8, "t": "14:00", "name": "하버 쇼", "note": "메디테레니안 하버 물가에서 관람", "q": "メディテレーニアンハーバー 東京ディズニーシー"}, {"id": "s9", "n": 9, "t": "14:40", "name": "토이스토리 매니아", "note": "대기가 길면 하버의 곤돌라로 대체", "q": "トイ・ストーリー・マニア 東京ディズニーシー"}, {"id": "s10", "n": 10, "t": "15:30", "name": "타워 오브 테러", "note": "DPA로 탑승", "q": "タワー・オブ・テラー 東京ディズニーシー"}, {"id": "s1", "n": 11, "t": "16:15", "name": "간식·기념품 → 17:10 퇴장", "note": "입구 밖 로커 → 17:45 리무진 ④번 승강장", "q": "東京ディズニーシー 入口"}], "CAT": [{"id": "s8", "name": "하버 쇼 관람", "short": "하버 쇼", "jp": "メディテレーニアンハーバー", "area": "메디테레니안 하버", "closed": ""}, {"id": "x2", "name": "베네치안 곤돌라", "short": "곤돌라", "jp": "ヴェネツィアン・ゴンドラ", "area": "메디테레니안 하버", "closed": ""}, {"id": "a_soarin", "name": "소어린: 판타스틱 플라이트", "short": "소어린", "jp": "ソアリン：ファンタスティック・フライト", "area": "메디테레니안 하버", "closed": ""}, {"id": "a_fortress", "name": "포트리스 익스플로레이션", "short": "포트리스", "jp": "フォートレス・エクスプロレーション", "area": "메디테레니안 하버", "closed": ""}, {"id": "s9", "name": "토이스토리 매니아", "short": "토이스토리", "jp": "トイ・ストーリー・マニア", "area": "아메리칸 워터프런트", "closed": ""}, {"id": "s10", "name": "타워 오브 테러", "short": "타워 오브 테러", "jp": "タワー・オブ・テラー", "area": "아메리칸 워터프런트", "closed": ""}, {"id": "a_turtle", "name": "터틀 토크", "short": "터틀 토크", "jp": "タートル・トーク", "area": "아메리칸 워터프런트", "closed": ""}, {"id": "a_railAW", "name": "일렉트릭 레일웨이 (워터프런트역)", "short": "레일웨이 AW역", "jp": "ディズニーシー・エレクトリックレールウェイ アメリカンウォーターフロント", "area": "아메리칸 워터프런트", "closed": ""}, {"id": "a_bigcity", "name": "빅시티 비클", "short": "빅시티 비클", "jp": "ビッグシティ・ヴィークル", "area": "아메리칸 워터프런트", "closed": "12/25까지 운영 중지"}, {"id": "a_railPD", "name": "일렉트릭 레일웨이 (포트 디스커버리역)", "short": "레일웨이 PD역", "jp": "ディズニーシー・エレクトリックレールウェイ ポートディスカバリー", "area": "포트 디스커버리", "closed": ""}, {"id": "a_nemo", "name": "니모&프렌즈 시라이더", "short": "니모 시라이더", "jp": "ニモ＆フレンズ・シーライダー", "area": "포트 디스커버리", "closed": ""}, {"id": "s4", "name": "인디아나 존스 어드벤처", "short": "인디 존스", "jp": "インディ・ジョーンズ・アドベンチャー", "area": "로스트리버 델타", "closed": ""}, {"id": "x1", "name": "레이징 스피릿", "short": "레이징 스피릿", "jp": "レイジングスピリッツ", "area": "로스트리버 델타", "closed": ""}, {"id": "s5", "name": "안나와 엘사의 프로즌 저니", "short": "프로즌", "jp": "アナとエルサのフローズンジャーニー", "area": "판타지 스프링스", "closed": ""}, {"id": "s2", "name": "라푼젤의 랜턴 페스티벌", "short": "라푼젤", "jp": "ラプンツェルのランタンフェスティバル", "area": "판타지 스프링스", "closed": ""}, {"id": "s3", "name": "피터팬의 네버랜드 어드벤처", "short": "피터팬", "jp": "ピーターパンのネバーランドアドベンチャー", "area": "판타지 스프링스", "closed": ""}, {"id": "a_tink", "name": "페어리 팅커벨의 비지 버기", "short": "팅커벨 버기", "jp": "フェアリー・ティンカーベルのビジーバギー", "area": "판타지 스프링스", "closed": ""}, {"id": "a_sinbad", "name": "신드바드 스토리북 보야지", "short": "신드바드", "jp": "シンドバッド・ストーリーブック・ヴォヤッジ", "area": "아라비안 코스트", "closed": ""}, {"id": "a_jasmine", "name": "재스민의 플라잉 카펫", "short": "플라잉 카펫", "jp": "ジャスミンのフライングカーペット", "area": "아라비안 코스트", "closed": ""}, {"id": "a_caravan", "name": "캐러밴 카루셀", "short": "카루셀", "jp": "キャラバンカルーセル", "area": "아라비안 코스트", "closed": ""}, {"id": "a_lamp", "name": "매직 램프 시어터", "short": "매직 램프", "jp": "マジックランプシアター", "area": "아라비안 코스트", "closed": "12/22까지 운영 중지"}, {"id": "a_flounder", "name": "플라운더의 플라잉 피시 코스터", "short": "플라운더 코스터", "jp": "フランダーのフライングフィッシュコースター", "area": "머메이드 라군", "closed": ""}, {"id": "a_scuttle", "name": "스커틀의 스쿠터", "short": "스커틀 스쿠터", "jp": "スカットルのスクーター", "area": "머메이드 라군", "closed": ""}, {"id": "a_jelly", "name": "점핀 젤리피시", "short": "젤리피시", "jp": "ジャンピン・ジェリーフィッシュ", "area": "머메이드 라군", "closed": ""}, {"id": "a_blowfish", "name": "블로피시 벌룬 레이스", "short": "블로피시", "jp": "ブローフィッシュ・バルーンレース", "area": "머메이드 라군", "closed": ""}, {"id": "a_whirlpool", "name": "월풀", "short": "월풀", "jp": "ワールプール", "area": "머메이드 라군", "closed": ""}, {"id": "a_ariel", "name": "에리얼의 플레이그라운드", "short": "에리얼 놀이터", "jp": "アリエルのプレイグラウンド", "area": "머메이드 라군", "closed": ""}, {"id": "s7", "name": "센터 오브 디 어스", "short": "센터 오브 디 어스", "jp": "センター・オブ・ジ・アース", "area": "미스테리어스 아일랜드", "closed": ""}, {"id": "a_20k", "name": "해저 2만 마일", "short": "해저 2만 마일", "jp": "海底2万マイル", "area": "미스테리어스 아일랜드", "closed": ""}], "PAT": {"s1": {"p": ["ディズニーシー・プラザ", "ディズニーシープラザ", "DisneySea Plaza"], "cat": "any", "alt": ["東京ディズニーシー・ステーション", "Tokyo DisneySea Station"]}, "s2": {"p": ["ラプンツェルのランタンフェスティバル", "ランタンフェスティバル", "Lantern Festival"], "cat": "ride", "alt": []}, "s3": {"p": ["ネバーランドアドベンチャー", "ネバーランド・アドベンチャー", "Never Land Adventure", "Neverland Adventure"], "cat": "ride", "alt": []}, "s4": {"p": ["インディ・ジョーンズ", "インディジョーンズ", "Indiana Jones"], "cat": "ride", "alt": []}, "s5": {"p": ["フローズンジャーニー", "フローズン・ジャーニー", "Frozen Journey"], "cat": "ride", "alt": []}, "s7": {"p": ["センター・オブ・ジ・アース", "センターオブジアース", "Center of the Earth"], "cat": "ride", "alt": []}, "s8": {"p": ["メディテレーニアンハーバー", "メディテレーニアン・ハーバー", "Mediterranean Harbor"], "cat": "any", "alt": []}, "s9": {"p": ["トイ・ストーリー・マニア", "トイストーリーマニア", "Toy Story Mania"], "cat": "ride", "alt": []}, "s10": {"p": ["タワー・オブ・テラー", "タワーオブテラー", "Tower of Terror"], "cat": "ride", "alt": []}, "x1": {"p": ["レイジングスピリッツ", "レイジング・スピリッツ", "Raging Spirits"], "cat": "ride", "alt": []}, "x2": {"p": ["ヴェネツィアン・ゴンドラ", "ヴェネツィアンゴンドラ", "Venetian Gondola"], "cat": "ride", "alt": []}, "A": {"p": ["アレンデール・ロイヤルバンケット", "ロイヤルバンケット", "Royal Banquet of Arendelle", "Arendelle"], "cat": "food", "alt": []}, "B": {"p": ["スナグリーダックリング", "スナグリー・ダックリング", "Snuggly Duckling"], "cat": "food", "alt": []}, "C": {"p": ["ルックアウト・クックアウト", "ルックアウトクックアウト", "Lookout Cookout"], "cat": "food", "alt": []}, "D": {"p": ["ユカタン・ベースキャンプ・グリル", "ユカタンベースキャンプ", "Yucatan Base Camp"], "cat": "food", "alt": []}, "E": {"p": ["ミゲルズ・エルドラド", "ミゲルズエルドラド", "Miguel's El Dorado", "Miguels El Dorado"], "cat": "food", "alt": []}, "6": {"p": ["カスバ・フードコート", "カスバフードコート", "Casbah Food Court"], "cat": "food", "alt": []}, "F": {"p": ["カリプソキッチン", "カリプソ・キッチン", "Calypso Kitchen"], "cat": "food", "alt": []}, "G": {"p": ["ヴォルケイニア", "Vulcania"], "cat": "food", "alt": []}, "H": {"p": ["カフェ・ポルトフィーノ", "カフェポルトフィーノ", "Cafe Portofino", "Café Portofino"], "cat": "food", "alt": []}, "I": {"p": ["ザンビーニ", "Zambini"], "cat": "food", "alt": []}, "J": {"p": ["ニューヨーク・デリ", "ニューヨークデリ", "New York Deli"], "cat": "food", "alt": []}}, "SHORT": {"s1": "입구", "s2": "라푼젤", "s3": "피터팬", "s4": "인디 존스", "s5": "프로즌", "s7": "센터 오브 디 어스", "s8": "하버 쇼", "s9": "토이스토리", "s10": "타워 오브 테러", "x1": "레이징 스피릿(대체)", "x2": "곤돌라(대체)", "A": "아렌델 뱅킷", "B": "스너글리 더클링", "C": "룩아웃 쿡아웃", "D": "유카탄 그릴", "E": "미겔스", "6": "카스바 (점심)", "F": "칼립소 키친", "G": "볼케이니아", "H": "포르토피노", "I": "잠비니", "J": "뉴욕 델리"}};
+const FALLBACK = {"6": [35.6284612, 139.8826949], "s1": [35.6270019, 139.8889027], "s2": [35.6290133, 139.879356], "s3": [35.6281911, 139.8790388], "s4": [35.6267129, 139.8806129], "s5": [35.6296415, 139.8774938], "s7": [35.6257704, 139.8840802], "s8": [35.6264517, 139.8869221], "s9": [35.624602, 139.888998], "s10": [35.6240957, 139.8882684], "x1": [35.6277106, 139.8809157], "x2": [35.6260583, 139.8878637], "A": [35.6294134, 139.8780617], "B": [35.6291282, 139.8786303], "C": [35.6282447, 139.8782509], "D": [35.6272493, 139.8812335], "E": [35.6263852, 139.8821761], "F": [35.6265587, 139.8826341], "G": [35.6266836, 139.8842768], "H": [35.6270253, 139.8870537], "I": [35.6271404, 139.8862123], "J": [35.6253888, 139.8878656], "a_soarin": [35.6276677, 139.8855138], "a_fortress": [35.6257649, 139.8854891], "a_turtle": [35.6233239, 139.8874676], "a_railAW": [35.6248634, 139.8877946], "a_railPD": [35.625393, 139.8830972], "a_nemo": [35.6248702, 139.8825926], "a_tink": [35.6286032, 139.8781336], "a_sinbad": [35.6285339, 139.8816807], "a_jasmine": [35.6283438, 139.8810871], "a_caravan": [35.6281847, 139.8833243], "a_lamp": [35.6285626, 139.883104], "a_flounder": [35.6271738, 139.8823191], "a_scuttle": [35.6272751, 139.8832108], "a_jelly": [35.6264458, 139.8833143], "a_blowfish": [35.6265401, 139.8829696], "a_whirlpool": [35.6269855, 139.8823966], "a_ariel": [35.6267105, 139.8830194], "a_20k": [35.6263849, 139.884684]};
 const DEBUG = /debug/.test(location.search);
 const BBOX = '35.6205,139.8735,35.6330,139.8930';
 const SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
@@ -123,7 +142,7 @@ function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.classList
 const map = L.map('map', {zoomControl: false, zoomSnap: 0.25, minZoom: 14, maxZoom: 20}).setView([35.6268, 139.8838], 17);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 20, maxNativeZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
 L.control.zoom({position: 'topleft'}).addTo(map);
-const zoomCls = () => map.getContainer().classList.toggle('zlow', map.getZoom() < 17);
+const zoomCls = () => { map.getContainer().classList.toggle('zlow', map.getZoom() < 17); map.getContainer().classList.toggle('zmid', map.getZoom() < 18); };
 map.on('zoomend', zoomCls); zoomCls();
 
 function pads() {
@@ -140,33 +159,47 @@ function showAt(ll, z) {
 }
 
 // ---------- places ----------
-const PLACES = {};   // id -> {kind, n, badge, color, name, short, q}
-for (const [id, s] of Object.entries(D.ST)) PLACES[id] = {kind: 'stop', n: s.n, badge: s.n === 1 ? '1·11' : String(s.n), color: s.n <= 5 ? '#2563EB' : '#EA580C', name: s.name, short: D.SHORT[id], q: s.q};
-for (const id of D.order) { const r = D.R[id]; PLACES[id] = {kind: 'food', badge: r.badge, color: id === '6' ? '#EA580C' : '#0F766E', name: r.name, short: D.SHORT[id], q: r.jp + ' 東京ディズニーシー'}; }
-PLACES.x1 = {kind: 'alt', name: '레이징 스피릿', short: D.SHORT.x1, q: 'レイジングスピリッツ 東京ディズニーシー'};
-PLACES.x2 = {kind: 'alt', name: '베네치안 곤돌라', short: D.SHORT.x2, q: 'ヴェネツィアン・ゴンドラ 東京ディズニーシー'};
+const AREAS = ['메디테레니안 하버', '아메리칸 워터프런트', '포트 디스커버리', '로스트리버 델타', '판타지 스프링스', '아라비안 코스트', '머메이드 라군', '미스테리어스 아일랜드'];
+const PLACES = {};   // id -> {kind: gate|ride|food, name, short, q, area, closed}
+PLACES.s1 = {kind: 'gate', name: '입구', short: '입구', q: D.ST.s1.q, area: '메디테레니안 하버'};
+for (const c of D.CAT) PLACES[c.id] = {kind: 'ride', name: c.name, short: c.short, q: c.jp + ' 東京ディズニーシー', area: c.area, closed: c.closed || ''};
+for (const id of D.order) { const r = D.R[id]; PLACES[id] = {kind: 'food', badge: r.badge, name: r.name, short: D.SHORT[id], q: r.jp + ' 東京ディズニーシー', area: r.area}; }
 const POS = {}, MARK = {};
 let G = null;            // walking graph
 let SP = null;           // shortest paths from my position {dist, prev, src, at}
 let me = null, meMarker = null, meAcc = null, watchId = null, target = null, routeLine = null, planLayer = L.layerGroup().addTo(map), sel = null;
 
-function iconFor(id) {
-  const p = PLACES[id];
-  if (p.kind === 'alt') return L.divIcon({className: '', html: '<div class="mk x"></div>', iconSize: [18, 18], iconAnchor: [9, 9]});
-  const cls = p.kind === 'food' ? 'mk r' : 'mk';
-  const big = p.kind === 'stop' ? (p.n === 1 ? 40 : 30) : 26;
-  const style = `background:${p.color}` + (p.n === 1 ? ';width:40px;border-radius:15px' : '');
-  return L.divIcon({className: '', html: `<div class="${cls}" style="${style}">${esc(p.badge)}</div>`, iconSize: [big, p.kind === 'food' ? 26 : 30], iconAnchor: [big / 2, (p.kind === 'food' ? 26 : 30) / 2]});
-}
-function placeMarkers() {
+// ---------- my plan (editable; saved on this phone) ----------
+const PLAN_KEY = 'dsea-plan-v1';
+const defaultPlan = () => D.TL.map(s => ({id: s.id, t: s.t, note: s.note, label: s.id === 's1' || s.id === '6' ? s.name : ''}));
+let PLAN = defaultPlan(), LEGS = [], PLAN_TOTAL = 0;
+try { const p = JSON.parse(localStorage.getItem(PLAN_KEY) || 'null'); if (Array.isArray(p) && p.length >= 2 && p.every(x => x && PLACES[x.id])) PLAN = p; } catch (e) {}
+const savePlan = () => { try { localStorage.setItem(PLAN_KEY, JSON.stringify(PLAN)); } catch (e) {} };
+const mins = t => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
+function planColors() { let c = '#2563EB'; return PLAN.map(p => { const m = mins(p.t); if (m !== null) c = m < 720 ? '#2563EB' : '#EA580C'; return c; }); }
+const planLabel = p => p.label || PLACES[p.id].name;
+
+function divIcon(cls, style, txt, w, h) { return L.divIcon({className: '', html: `<div class="${cls}" style="${style}">${esc(txt)}</div>`, iconSize: [w, h], iconAnchor: [w / 2, h / 2]}); }
+function markSel(id) { Object.entries(MARK).forEach(([k, m]) => { const el = m.getElement(); if (el && el.firstChild) el.firstChild.classList.toggle('sel', k === id); }); }
+function refreshMarkers() {
+  const cols = planColors(), num = {};
+  PLAN.forEach((p, i) => { if (p.id !== 's1' && !num[p.id]) num[p.id] = {n: i + 1, c: cols[i]}; });
   for (const id of Object.keys(PLACES)) {
     const ll = POS[id]; if (!ll) continue;
-    if (MARK[id]) { MARK[id].setLatLng(ll); continue; }
-    const m = L.marker(ll, {icon: iconFor(id), zIndexOffset: PLACES[id].kind === 'stop' ? 500 : 0, keyboard: true, title: PLACES[id].name}).addTo(map);
-    m.bindTooltip(PLACES[id].short, {permanent: true, direction: 'right', offset: [12, 0], className: 'lbl'});
-    m.on('click', () => select(id, true));
-    MARK[id] = m;
+    const p = PLACES[id];
+    let icon, z = 0, lc = 'lbl';
+    if (id === 's1') { icon = divIcon('mk', 'background:#2563EB;width:46px;border-radius:15px', '1·' + PLAN.length, 46, 30); z = 600; }
+    else if (num[id]) { icon = divIcon('mk', 'background:' + num[id].c, num[id].n, 30, 30); z = 500; }
+    else if (p.kind === 'food') icon = divIcon('mk r', '', p.badge, 26, 26);
+    else { icon = L.divIcon({className: '', html: `<div class="mk x${p.closed ? ' off' : ''}"></div>`, iconSize: [18, 18], iconAnchor: [9, 9]}); lc = 'lbl lx'; }
+    if (!MARK[id]) {
+      const m = L.marker(ll, {icon, zIndexOffset: z, keyboard: true, title: p.name}).addTo(map);
+      m.on('click', () => select(id, true));
+      MARK[id] = m;
+    } else { MARK[id].setIcon(icon); MARK[id].setZIndexOffset(z); MARK[id].unbindTooltip(); }
+    MARK[id].bindTooltip(p.short, {permanent: true, direction: 'right', offset: [12, 0], className: lc});
   }
+  if (sel) markSel(sel);
 }
 
 // ---------- OSM data ----------
@@ -312,19 +345,20 @@ async function loadGraph() {
   return decodeGraph(sg.N, sg.E);
 }
 
-// ---------- planned route (dashed) ----------
+// ---------- planned route (dashed, follows PLAN order) ----------
 function drawPlan() {
-  planLayer.clearLayers();
-  if (!G) return;
-  let total = 0;
-  for (let i = 0; i < D.TL.length; i++) {
-    const a = D.TL[i].id, b = D.TL[(i + 1) % D.TL.length].id;
-    if (i === D.TL.length - 1 || !POS[a] || !POS[b] || a === b) continue;
-    const r = routeBetween(POS[a], POS[b]); if (!r) continue;
-    total += r.m;
-    L.polyline(r.pts, {color: D.TL[i].n <= 5 ? '#2563EB' : '#EA580C', weight: 5, opacity: .75, dashArray: '2 9', lineCap: 'round'}).addTo(planLayer);
+  planLayer.clearLayers(); LEGS = []; PLAN_TOTAL = 0;
+  if (!G) return 0;
+  const cols = planColors();
+  for (let i = 0; i < PLAN.length - 1; i++) {
+    const a = POS[PLAN[i].id], b = POS[PLAN[i + 1].id];
+    if (!a || !b) { LEGS.push(null); continue; }
+    if (PLAN[i].id === PLAN[i + 1].id) { LEGS.push({m: 0}); continue; }
+    const r = routeBetween(a, b); if (!r) { LEGS.push(null); continue; }
+    LEGS.push({m: r.m}); PLAN_TOTAL += r.m;
+    L.polyline(r.pts, {color: cols[i], weight: 5, opacity: .75, dashArray: '2 9', lineCap: 'round'}).addTo(planLayer);
   }
-  return total;
+  return PLAN_TOTAL;
 }
 
 // ---------- my location + walked distance ----------
@@ -374,7 +408,7 @@ function updateDistances(force) {
   if (s.i < 0) return;
   const r = dijkstra(s.i); SP = {dist: r.dist, prev: r.prev, src: s.i, off: s.d, at: me.slice()}; lastSP = now;
   if (target) drawRoute();
-  if (!sel) renderList();
+  if (view === 'list' && !editing) renderList();
 }
 function distTo(id) {
   if (!SP || !POS[id]) return null;
@@ -408,49 +442,107 @@ function navTo(id) {
 $('rclear').addEventListener('click', () => { target = null; drawRoute(); });
 
 // ---------- sheet ----------
-let tab = 'tl';
+let view = 'list', tab = 'tl', editing = false, resetArm = 0;
 const distLabel = id => { const d = distTo(id); return d && !d.out ? `${fmtM(d.m)}<br>${Math.max(1, Math.round(d.m / WALK_MPM))}분` : ''; };
+function planRows() {
+  const cols = planColors(), last = PLAN.length - 1;
+  let h = `<div class="ptools"><button type="button" class="ib${editing ? ' on' : ''}" data-act="edit">${editing ? '편집 끝내기' : '순서 편집'}</button><button type="button" class="ib add" data-act="pick">+ 어트랙션 추가</button></div>`;
+  if (editing) h += '<p class="note" style="margin:0 0 4px">▲▼로 순서를 바꾸고, ✕로 빼요. 시간 칸을 눌러 15:30처럼 바꿀 수 있어요. 입장·퇴장은 고정이에요.</p>';
+  PLAN.forEach((p, i) => {
+    const label = planLabel(p), fixed = i === 0 || i === last;
+    if (editing) {
+      h += `<div class="row ed"><input class="tin" type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-i="${i}" value="${esc(p.t || '')}" aria-label="${esc(label)} 시간"><span class="nm"><span class="dot" style="background:${cols[i]}">${i + 1}</span>${esc(label)}</span><span class="eb">${fixed ? '<small>고정</small>' : `<button type="button" class="mv" data-act="up" data-i="${i}" aria-label="${esc(label)} 위로" ${i <= 1 ? 'disabled' : ''}>▲</button><button type="button" class="mv" data-act="down" data-i="${i}" aria-label="${esc(label)} 아래로" ${i >= last - 1 ? 'disabled' : ''}>▼</button><button type="button" class="mv del" data-act="del" data-i="${i}" aria-label="${esc(label)} 빼기">✕</button>`}</span></div>`;
+    } else {
+      h += `<button type="button" class="row" data-id="${esc(p.id)}"><span class="tm">${esc(p.t || '–')}</span><span><span class="nm"><span class="dot" style="background:${cols[i]}">${i + 1}</span>${esc(label)}</span>${p.note ? `<small>${esc(p.note)}</small>` : ''}</span><span class="ds">${distLabel(p.id)}</span></button>`;
+    }
+    if (i < last && LEGS[i] && LEGS[i].m > 0) h += `<div class="leg">↓ 걸어서 ${fmtM(LEGS[i].m)} · 약 ${Math.max(1, Math.round(LEGS[i].m / WALK_MPM))}분</div>`;
+  });
+  if (PLAN_TOTAL) h += `<p class="note"><b>계획대로 걸으면 하루 약 ${fmtM(PLAN_TOTAL)}</b></p>`;
+  if (editing) h += `<button type="button" class="btn" data-act="reset" style="width:100%;margin-top:8px">${resetArm ? '한 번 더 누르면 처음 계획으로 되돌려요' : '처음 계획으로 되돌리기'}</button>`;
+  return h;
+}
 function renderList() {
-  sel = null;
-  Object.values(MARK).forEach(m => m.getElement() && m.getElement().firstChild && m.getElement().firstChild.classList.remove('sel'));
-  $('shtitle').textContent = tab === 'tl' ? '시간표 · 눌러서 보기' : '식당 · 눌러서 메뉴 보기';
-  let h = `<div class="tabs"><button type="button" data-tab="tl" aria-pressed="${tab === 'tl'}">시간표</button><button type="button" data-tab="food" aria-pressed="${tab === 'food'}">식당 메뉴</button></div>`;
-  if (tab === 'tl') h += D.TL.map(s => `<button type="button" class="row" data-id="${esc(s.id)}"><span class="tm">${esc(s.t)}</span><span><span class="nm"><span class="dot" style="background:${s.n <= 5 ? '#2563EB' : '#EA580C'}">${s.n}</span>${esc(s.name)}</span><small>${esc(s.note)}</small></span><span class="ds">${distLabel(s.id)}</span></button>`).join('');
+  view = 'list'; sel = null; markSel(null);
+  $('shtitle').textContent = tab === 'tl' ? (editing ? '내 계획 · 편집 중' : '내 계획 · 눌러서 보기') : '식당 · 눌러서 메뉴 보기';
+  let h = `<div class="tabs"><button type="button" data-tab="tl" aria-pressed="${tab === 'tl'}">내 계획</button><button type="button" data-tab="food" aria-pressed="${tab === 'food'}">식당 메뉴</button></div>`;
+  if (tab === 'tl') h += planRows();
   else h += D.order.map(id => { const r = D.R[id]; return `<button type="button" class="row" data-id="${esc(id)}"><span class="dot" style="background:${id === '6' ? '#EA580C' : '#0F766E'}">${esc(r.badge)}</span><span><span class="nm">${esc(r.name)}</span><small>${esc(r.main)}</small></span><span class="ds">${distLabel(id)}</span></button>`; }).join('');
-  h += `<p class="note">지도의 점선은 계획한 동선이에요. 보라색 선은 내 위치에서 고른 곳까지 가는 길이에요. 오늘 걸은 거리는 이 페이지가 열려 있는 동안만 재요.</p>`;
+  h += `<p class="note">지도의 점선은 내 계획 순서대로 이은 동선이에요. 보라색 선은 내 위치에서 고른 곳까지 가는 길이에요. 회색 점은 계획에 없는 어트랙션이에요. 계획은 이 휴대폰에 저장돼요.</p>`;
   if (DEBUG) h += `<pre id="dbg">${esc(window.__dbg || '')}</pre>`;
   $('body').innerHTML = h;
 }
+function renderPicker() {
+  view = 'picker'; sel = null; markSel(null);
+  $('shtitle').textContent = '← 내 계획으로';
+  const inPlan = new Set(PLAN.map(p => p.id));
+  let h = '<p class="note" style="margin-top:0">고르면 <b>퇴장 바로 앞</b>에 추가돼요. 그다음 ▲▼로 순서를 바꾸세요.</p>';
+  for (const a of AREAS) {
+    const items = D.CAT.filter(c => c.area === a); if (!items.length) continue;
+    h += `<p class="sec">${esc(a)}</p><div class="pick">` + items.map(c => {
+      const why = c.closed ? c.closed : inPlan.has(c.id) ? '계획에 있음' : !POS[c.id] ? '위치 정보 없음' : '';
+      return `<button type="button" class="pk" data-add="${esc(c.id)}" ${why ? 'disabled' : ''}><span>${esc(c.name)}</span>${why ? `<small>${esc(why)}</small>` : ''}</button>`;
+    }).join('') + '</div>';
+  }
+  h += '<p class="sec">식당</p><div class="pick">' + D.order.map(id => { const r = D.R[id], isIn = inPlan.has(id); return `<button type="button" class="pk" data-add="${esc(id)}" ${isIn ? 'disabled' : ''}><span>${esc(r.badge)} · ${esc(r.name)}</span><small>${isIn ? '계획에 있음' : esc(r.area)}</small></button>`; }).join('') + '</div>';
+  h += '<p class="note">운영 정보는 공식 사이트 12/8 기준이에요. 트랜지트 스티머 라인은 지도 위치가 없어서 목록에서 뺐어요.</p>';
+  $('body').innerHTML = h; $('body').scrollTop = 0;
+  applySheet('max');
+}
+function planChanged(msg) { savePlan(); drawPlan(); refreshMarkers(); if (view === 'list') renderList(); if (msg) toast(msg, 3200); }
+function addToPlan(id) {
+  if (PLAN.some(p => p.id === id)) { toast('이미 계획에 있어요.'); return; }
+  PLAN.splice(PLAN.length - 1, 0, {id, t: '', note: '', label: ''});
+  tab = 'tl'; editing = true; view = 'list';
+  planChanged('추가했어요: ' + PLACES[id].short + ' · ▲▼로 순서를 바꾸세요');
+  requestAnimationFrame(() => { const rows = $('body').querySelectorAll('.row.ed'); const r = rows[PLAN.length - 2]; if (r) r.scrollIntoView({block: 'center'}); });
+}
+function removeAt(i) { if (i <= 0 || i >= PLAN.length - 1) return; const p = PLAN.splice(i, 1)[0]; planChanged('계획에서 뺐어요: ' + PLACES[p.id].short); }
+function movePlan(i, d) { const j = i + d; if (i <= 0 || j <= 0 || i >= PLAN.length - 1 || j >= PLAN.length - 1) return; [PLAN[i], PLAN[j]] = [PLAN[j], PLAN[i]]; planChanged(); }
 function goButtons(id) {
   const p = PLACES[id];
   return `<div class="links"><button type="button" class="btn go" data-nav="${esc(id)}">지도에서 길 안내</button><a class="btn" href="${esc(gdirQ(p.q))}" ${ext}>구글 지도 길찾기</a></div>`;
+}
+function planButton(id) {
+  if (id === 's1') return '';
+  const p = PLACES[id];
+  if (PLAN.some(x => x.id === id)) return `<button type="button" class="btn" data-act="delsel" data-id="${esc(id)}" style="width:100%;margin-top:8px">내 계획에서 빼기</button>`;
+  if (p.closed) return `<p class="note">${esc(p.closed)}</p>`;
+  return `<button type="button" class="btn add" data-act="addsel" data-id="${esc(id)}" style="width:100%;margin-top:8px">+ 내 계획에 추가</button>`;
 }
 function detailHTML(id) {
   const p = PLACES[id];
   const d = distTo(id);
   const dl = d && !d.out ? `<span class="pill">내 위치에서 ${fmtM(d.m)} · ${fmtT(d.m)}</span>` : '';
   const miss = POS[id] ? '' : '<p class="note">이곳은 지도 데이터에서 위치를 못 찾았어요. 구글 지도 길찾기를 써 주세요.</p>';
+  const cols = planColors(), idx = PLAN.findIndex(x => x.id === id);
   if (p.kind === 'food') {
     const r = D.R[id];
     const tags = r.tags.map(t => `<span class="pill${t.includes('점심') ? ' o' : ''}">${esc(t)}</span>`).join('');
     const recs = r.recs.map((m, i) => `<li><span class="n">${i ? '' : '★ '}${esc(m.n)}</span><span class="p">${esc(m.p)}</span>${m.d ? `<span class="d">${esc(m.d)}</span>` : ''}</li>`).join('');
-    return `<div class="ph">${r.icon}<div><h2>${esc(r.name)}</h2><div class="meta"><span>${esc(r.badge)} · ${esc(r.area)}</span>${tags}${dl}</div></div></div>${miss}
-${goButtons(id)}
+    const inPlan = idx >= 0 ? `<span class="pill o">내 계획 ${idx + 1}번${PLAN[idx].t ? ' · ' + esc(PLAN[idx].t) : ''}</span>` : '';
+    return `<div class="ph">${r.icon}<div><h2>${esc(r.name)}</h2><div class="meta"><span>${esc(r.badge)} · ${esc(r.area)}</span>${tags}${inPlan}${dl}</div></div></div>${miss}
+${goButtons(id)}${planButton(id)}
 <p class="main"><span>주요 메뉴</span>${esc(r.main)}</p><ul class="recs">${recs}</ul>
 <p class="sec">손님이 찍은 사진 보기</p>
 <div class="links"><a class="btn" href="${esc(gmapQ(p.q))}" ${ext}>구글 지도 방문자 사진</a><a class="btn" href="https://www.instagram.com/explore/tags/${enc(r.tag)}/" ${ext}>인스타그램 해시태그</a><a class="btn" href="https://www.google.com/search?tbm=isch&amp;q=${enc(r.jp + ' メニュー')}" ${ext}>구글 이미지 검색</a><a class="btn" href="https://www.tokyodisneyresort.jp/tds/restaurant/food/${enc(r.food)}/" ${ext}>공식 메뉴 페이지</a></div>
 <p class="note">메뉴·가격은 공식 사이트 12/7 기준이에요. 판타지 스프링스 식당은 앱 모바일오더로 주문해요.</p>`;
   }
-  if (p.kind === 'alt') return `<div class="ph"><div class="num" style="background:#6B7280">대체</div><div><h2>${esc(p.name)}</h2><div class="meta">${dl}</div></div></div>${miss}${goButtons(id)}`;
-  const s = D.ST[id];
-  const more = s.extra ? `<p class="main"><span>${esc(s.extra.t)}</span>${esc(s.extra.name)} · ${esc(s.extra.note)}</p>` : '';
-  return `<div class="ph"><div class="num" style="background:${p.color}">${s.n}</div><div><h2>${esc(s.name)}</h2><div class="meta"><span>${esc(s.t)}</span>${dl}</div></div></div>${miss}
-${goButtons(id)}<p class="main">${esc(s.note)}</p>${more}`;
+  if (id === 's1') {
+    const f = PLAN[0], l = PLAN[PLAN.length - 1];
+    return `<div class="ph"><div class="num" style="background:#2563EB;font-size:20px">1·${PLAN.length}</div><div><h2>입구 (디즈니씨 플라자)</h2><div class="meta">${dl}</div></div></div>
+${goButtons(id)}<p class="main"><span>${esc(f.t)}</span>${esc(planLabel(f))} · ${esc(f.note)}</p><p class="main"><span>${esc(l.t)}</span>${esc(planLabel(l))} · ${esc(l.note)}</p>`;
+  }
+  const badge = idx >= 0 ? `<div class="num" style="background:${cols[idx]}">${idx + 1}</div>` : `<div class="num" style="background:#9CA3AF">+</div>`;
+  const when = idx >= 0 ? `<span>${esc(PLAN[idx].t || '시간 미정')}</span>` : `<span>${esc(p.area)}</span>`;
+  const note = idx >= 0 && PLAN[idx].note ? `<p class="main">${esc(PLAN[idx].note)}</p>` : '';
+  const closed = p.closed ? `<p class="note"><b>${esc(p.closed)}</b> (공식 사이트 12/8 기준)</p>` : '';
+  return `<div class="ph">${badge}<div><h2>${esc(p.name)}</h2><div class="meta">${when}${dl}</div></div></div>${miss}${closed}
+${goButtons(id)}${planButton(id)}${note}`;
 }
 function select(id, fromMap) {
   if (!PLACES[id]) return;
-  sel = id;
-  Object.entries(MARK).forEach(([k, m]) => { const el = m.getElement(); if (el && el.firstChild) el.firstChild.classList.toggle('sel', k === id); });
+  sel = id; view = 'detail';
+  markSel(id);
   $('shtitle').textContent = '← 목록으로';
   $('body').innerHTML = detailHTML(id);
   $('body').scrollTop = 0;
@@ -517,14 +609,40 @@ $('grab').addEventListener('keydown', e => {
   else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); applySheet(nextUp[sheetState]); }
 });
 addEventListener('resize', () => applySheet());
-$('shtitle').addEventListener('click', () => { if (Date.now() - justDragged < 400) return; if (sel) renderList(); });
+$('shtitle').addEventListener('click', () => { if (Date.now() - justDragged < 400) return; if (view !== 'list') renderList(); });
 $('allbtn').addEventListener('click', () => { const ll = Object.values(POS); if (ll.length) fitTo(L.latLngBounds(ll), 18); });
 $('body').addEventListener('click', e => {
   const t = e.target.closest('[data-tab]'); if (t) { tab = t.dataset.tab; renderList(); return; }
+  const a = e.target.closest('[data-act]');
+  if (a) {
+    const act = a.dataset.act, i = +a.dataset.i;
+    if (act === 'edit') { editing = !editing; resetArm = 0; renderList(); }
+    else if (act === 'pick') renderPicker();
+    else if (act === 'up') movePlan(i, -1);
+    else if (act === 'down') movePlan(i, 1);
+    else if (act === 'del') removeAt(i);
+    else if (act === 'reset') {
+      if (!resetArm) { resetArm = 1; renderList(); setTimeout(() => { if (resetArm) { resetArm = 0; if (view === 'list') renderList(); } }, 4000); }
+      else { resetArm = 0; PLAN = defaultPlan(); planChanged('처음 계획으로 되돌렸어요.'); }
+    }
+    else if (act === 'addsel') addToPlan(a.dataset.id);
+    else if (act === 'delsel') { const k = PLAN.findIndex((p, j) => p.id === a.dataset.id && j > 0 && j < PLAN.length - 1); if (k > 0) removeAt(k); select(a.dataset.id, true); }
+    return;
+  }
+  const ad = e.target.closest('[data-add]'); if (ad) { if (!ad.disabled) addToPlan(ad.dataset.add); return; }
   const n = e.target.closest('[data-nav]'); if (n) { navTo(n.dataset.nav); openSheet(false); return; }
-  const r = e.target.closest('.row'); if (r) select(r.dataset.id);
+  const r = e.target.closest('button.row'); if (r) select(r.dataset.id);
 });
-
+$('body').addEventListener('change', e => {
+  const inp = e.target.closest('.tin'); if (!inp) return;
+  const i = +inp.dataset.i; if (!PLAN[i]) return;
+  const v = inp.value.trim().replace(/[.\s]/g, ':');
+  let m = /^(\d{1,2}):(\d{2})$/.exec(v) || /^(\d{1,2})(\d{2})$/.exec(v);
+  if (v === '') PLAN[i].t = '';
+  else if (m && +m[1] < 24 && +m[2] < 60) PLAN[i].t = (+m[1]) + ':' + m[2];
+  else { toast('시간은 15:30처럼 써 주세요.'); inp.value = PLAN[i].t || ''; return; }
+  planChanged();
+});
 
 // ---------- one-time data export (?export) : builds the static walking graph from the OSM API ----------
 const b36 = (v, w) => { const t = Math.max(0, v).toString(36); return '0'.repeat(Math.max(0, w - t.length)) + t; };
@@ -601,16 +719,17 @@ if (/export/.test(location.search)) { exportMode(); } else {
 renderList();
 applySheet('mid');
 for (const [id, ll] of Object.entries(FALLBACK)) POS[id] = ll;
-placeMarkers();
+refreshMarkers();
 fitTo(L.latLngBounds(Object.values(POS)), 18);
 loadGraph().then(g => {
   if (!g) { toast('길 데이터를 못 받았어요. 위치 표시와 구글 지도 길찾기는 쓸 수 있어요.', 5000); return; }
   G = g;
   const plan = drawPlan();
+  refreshMarkers();
   window.__dbg = `graph ${G.nodes} nodes, plan ${Math.round(plan || 0)} m`;
   toast('준비됐어요. 위의 "내 위치"를 눌러 주세요.', 3000);
   updateDistances(true);
-  if (!sel) renderList();
+  if (view === 'list' && !editing) renderList();
 });
 }
 }
