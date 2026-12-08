@@ -686,13 +686,12 @@ map.on('click', e => { if (calib) calibTo([e.latlng.lat, e.latlng.lng], ''); });
 
 function startLoc() {
   startOrient(false);
-  if (watchId !== null) { if (me) openHeading(); return; }
+  if (watchId !== null) return;
   if (!navigator.geolocation) { toast('이 브라우저는 위치 기능을 지원하지 않아요.'); return; }
-  if (watchId !== null) { if (me) showAt(me, 18); return; }
   toast('위치를 찾는 중…');
   watchId = navigator.geolocation.watchPosition(onPos, onErr, {enableHighAccuracy: true, maximumAge: 4000, timeout: 25000});
 }
-$('locbtn').addEventListener('click', startLoc);
+$('locbtn').addEventListener('click', () => { if (watchId !== null && me) { startOrient(false); showAt(me, Math.max(map.getZoom(), 17.5)); openHeading(); } else startLoc(); });
 const fake = DEBUG && location.search.match(/me=([\d.]+),([\d.]+)/);
 if (fake) { watchId = -1; setTimeout(() => onPos({coords: {latitude: +fake[1], longitude: +fake[2], accuracy: 8}}), 800); }
 const fakeP = DEBUG && location.search.match(/pt=([\d.]+)/); if (fakeP) devBeta = 90 - +fakeP[1];
@@ -840,7 +839,8 @@ function arFrame(ts) {
   else if (aa < 25) msg = '앞으로 쭉 가세요';
   else if (aa < 110) msg = ang < 0 ? '왼쪽으로 가세요' : '오른쪽으로 가세요';
   else msg = '뒤로 돌아서 가세요';
-  if (!sub) sub = L.length > 1 ? '바닥의 보라색 화살표를 따라가세요.' : (pitch < 12 ? '휴대폰을 조금 아래로 기울이면 바닥 화살표가 보여요.' : '아래 큰 화살표 방향으로 몸을 돌려 보세요.');
+  const onScreen = L.concat(R).some(q => q[0] > 0 && q[0] < W && q[1] > 0 && q[1] < H);
+  if (!sub) sub = onScreen ? '바닥의 보라색 화살표를 따라가세요.' : (pitch < 12 ? '휴대폰을 조금 아래로 기울이면 바닥 화살표가 보여요.' : '아래 큰 화살표 방향으로 몸을 돌리면 바닥에 화살표가 나타나요.');
   say(msg, sub, ang);
 }
 async function openAR(id) {
