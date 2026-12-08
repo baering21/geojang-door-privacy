@@ -1087,6 +1087,13 @@ async function exportMode() {
       for (const el of x.querySelectorAll('way')) { const t = {}; for (const tg of el.querySelectorAll('tag')) t[tg.getAttribute('k')] = tg.getAttribute('v'); ways.set(el.id, {nd: [...el.querySelectorAll('nd')].map(z => z.getAttribute('ref')), tags: t}); }
     } catch (err) { log.push('tile ' + a + b + ' error ' + err); }
   }
+  if (/[?&]wc/.test(location.search)) {   // toilets only
+    const wc = [], r6 = v => Math.round(v * 1e6) / 1e6;
+    for (const [, nd] of nodes) if (nd.tags.amenity === 'toilets') wc.push([r6(nd.lat), r6(nd.lon), nd.tags.name || '', nd.tags.wheelchair || '']);
+    for (const [, w] of ways) if (w.tags.amenity === 'toilets') { const ok = w.nd.map(r => nodes.get(r)).filter(Boolean); if (ok.length) wc.push([r6(ok.reduce((q, p) => q + p.lat, 0) / ok.length), r6(ok.reduce((q, p) => q + p.lon, 0) / ok.length), w.tags.name || '', w.tags.wheelchair || '']); }
+    out.textContent = 'LOG ' + log.join('; ') + '\nTOILETS ' + JSON.stringify(wc) + '\nEND';
+    return;
+  }
   const elements = [];
   for (const [id, nd] of nodes) if (nd.tags.name) elements.push({type: 'node', id, lat: nd.lat, lon: nd.lon, tags: nd.tags});
   for (const [id, w] of ways) {
