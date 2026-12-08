@@ -66,6 +66,13 @@ a{color:inherit}
 .pk{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;min-height:48px;padding:8px 10px;border-radius:11px;border:1px solid var(--line);background:#fff;font-weight:700;font-size:14px}
 .pk small{font-weight:500;color:var(--mute);font-size:12px}
 .pk:disabled{opacity:.45}
+.mecon{pointer-events:none!important}
+.mewrap{position:relative;width:130px;height:130px}
+.beam{position:absolute;inset:0;width:130px;height:130px;transform-origin:50% 50%}
+.mewrap .me{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+.mehit{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;pointer-events:auto;cursor:pointer}
+.calib .leaflet-container,.calib{cursor:crosshair}
+.hdbtns{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .me{width:18px;height:18px;border-radius:50%;background:#2563EB;border:3px solid #fff;box-shadow:0 0 0 6px rgba(37,99,235,.25)}
 .sheet{position:fixed;z-index:1001;left:0;right:0;bottom:0;height:46vh;display:flex;flex-direction:column;overflow:hidden;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -4px 22px rgba(0,0,0,.2);padding-bottom:env(safe-area-inset-bottom);transition:height .22s ease}
 .sheet.drag{transition:none}
@@ -273,7 +280,7 @@ function refreshMarkers() {
     else { icon = L.divIcon({className: '', html: `<div class="mk x${p.closed ? ' off' : ''}"></div>`, iconSize: [18, 18], iconAnchor: [9, 9]}); lc = 'lbl lx'; }
     if (!MARK[id]) {
       const m = L.marker(ll, {icon, zIndexOffset: z, keyboard: true, title: p.name}).addTo(map);
-      m.on('click', () => select(id, true));
+      m.on('click', () => { if (calib) calibTo(POS[id], PLACES[id].short); else select(id, true); });
       MARK[id] = m;
     } else { MARK[id].setIcon(icon); MARK[id].setZIndexOffset(z); MARK[id].unbindTooltip(); }
     MARK[id].bindTooltip(p.short, {permanent: true, direction: 'right', offset: [12, 0], className: lc});
@@ -453,8 +460,12 @@ function onPos(p) {
   me = [la, lo];
   if (!meMarker) {
     meAcc = L.circle(me, {radius: acc, color: '#2563EB', weight: 1, fillOpacity: .1}).addTo(map);
-    meMarker = L.marker(me, {icon: L.divIcon({className: '', html: '<div class="me"></div>', iconSize: [18, 18], iconAnchor: [9, 9]}), zIndexOffset: 1000, interactive: false}).addTo(map);
+    meMarker = L.marker(me, {icon: L.divIcon({className: 'mecon', html: '<div class="mewrap"><svg class="beam" viewBox="-50 -50 100 100" style="display:none" aria-hidden="true"><defs><radialGradient id="beamg" cx="0" cy="0" r="50" gradientUnits="userSpaceOnUse"><stop offset=".12" stop-color="#2563EB" stop-opacity=".7"/><stop offset="1" stop-color="#2563EB" stop-opacity="0"/></radialGradient></defs><path d="M0 0L-21.1-45.3A50 50 0 0 1 21.1-45.3Z" fill="url(#beamg)"/></svg><div class="me"></div><div class="mehit"></div></div>', iconSize: [130, 130], iconAnchor: [65, 65]}), zIndexOffset: 1000, keyboard: false, title: '내 위치 · 눌러서 방향 맞추기'}).addTo(map);
+    meMarker.on('click', () => openHeading());
+    applyHeading();
   } else { meMarker.setLatLng(me); meAcc.setLatLng(me).setRadius(acc); }
+  const gh = p.coords.heading, gs = p.coords.speed;
+  if (gh !== null && Number.isFinite(gh) && gs > 0.7 && Date.now() - lastCompass > 3000) setHeading(gh, 'gps');
   if (acc <= 30) {
     if (walk.last) { const step = hav(walk.last[0], walk.last[1], la, lo); if (step >= 8 && step < 250) { walk.m += step; walk.last = me; } else if (step >= 250) walk.last = me; }
     else walk.last = me;
@@ -468,8 +479,87 @@ function onErr(e) {
   const msg = e.code === 1 ? '위치 권한이 꺼져 있어요. 브라우저 주소창의 자물쇠 → 위치 허용을 눌러 주세요.' : '위치를 아직 못 찾았어요. 하늘이 보이는 곳에서 다시 눌러 보세요.';
   toast(msg, 4500);
 }
+// ---------- heading: which way the phone points ----------
+let rawH = null, heading = null, headSrc = '', lastCompass = 0, orientOn = false, headRaf = 0, calib = false;
+let headOff = 0; try { headOff = +localStorage.getItem('dsea-head-off') || 0; } catch (e) {}
+const saveOff = () => { try { localStorage.setItem('dsea-head-off', String(Math.round(headOff))); } catch (e) {} };
+const norm360 = a => ((a % 360) + 360) % 360;
+function bearing(a, b) { const f1 = toRad(a[0]), f2 = toRad(b[0]), dl = toRad(b[1] - a[1]); return norm360(Math.atan2(Math.sin(dl) * Math.cos(f2), Math.cos(f1) * Math.sin(f2) - Math.sin(f1) * Math.cos(f2) * Math.cos(dl)) * 180 / Math.PI); }
+const dirName = a => ['북', '북동', '동', '남동', '남', '남서', '서', '북서'][Math.round(norm360(a) / 45) % 8];
+function applyHeading() {
+  heading = rawH === null ? null : norm360(rawH + (headSrc === 'compass' ? headOff : 0));
+  const el = meMarker && meMarker.getElement(), b = el && el.querySelector('.beam');
+  if (b) { if (heading === null) b.style.display = 'none'; else { b.style.display = ''; b.style.transform = `rotate(${heading}deg)`; } }
+  const t = $('hdnow'); if (t) t.textContent = headText();
+}
+function setHeading(h, src) {
+  if (!Number.isFinite(h)) return;
+  h = norm360(h);
+  if (rawH === null || src !== headSrc) rawH = h;
+  else rawH = norm360(rawH + (((h - rawH + 540) % 360) - 180) * (src === 'gps' ? 1 : .3));
+  headSrc = src;
+  if (!headRaf) headRaf = requestAnimationFrame(() => { headRaf = 0; applyHeading(); });
+}
+function onOrient(e) {
+  let h;
+  if (typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0) h = e.webkitCompassHeading;
+  else if ((e.absolute || e.type === 'deviceorientationabsolute') && typeof e.alpha === 'number') h = 360 - e.alpha;
+  else return;
+  h += (screen.orientation && screen.orientation.angle) || +window.orientation || 0;
+  lastCompass = Date.now(); setHeading(h, 'compass');
+}
+function startOrient(again) {
+  const DOE = window.DeviceOrientationEvent;
+  if (!DOE) return;
+  const go = () => {
+    if (orientOn) return; orientOn = true;
+    window.addEventListener('ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation', onOrient);
+  };
+  if (typeof DOE.requestPermission === 'function') {   // iPhone: must be asked from a tap
+    DOE.requestPermission().then(r => { if (r === 'granted') go(); else toast('방향을 보려면 "동작 및 방향" 접근을 허용해 주세요. Safari를 다시 열면 다시 물어봐요.', 5000); }).catch(() => { if (again) toast('방향 권한을 다시 물을 수 없어요. 페이지를 새로고침한 뒤 "내 위치"를 눌러 주세요.', 5000); });
+  } else go();
+}
+function headText() {
+  if (heading === null) return orientOn ? '방향 신호를 기다리는 중이에요. 휴대폰을 평평하게 들어 보세요.' : '방향 센서를 아직 못 켰어요.';
+  return `${dirName(heading)}쪽 ${Math.round(heading)}° · ${headSrc === 'compass' ? '나침반' : '걸어가는 방향(GPS)'}${headSrc === 'compass' && Math.round(headOff) ? ` · 보정 ${headOff > 0 ? '+' : ''}${Math.round(norm360(headOff + 180) - 180)}°` : ''}`;
+}
+function openHeading() {
+  if (Date.now() - justDragged < 400) return;
+  if (!orientOn) startOrient(true);
+  view = 'heading'; sel = null; markSel(null);
+  $('shtitle').textContent = '← 목록으로';
+  $('body').innerHTML = `<h2 style="margin:2px 0 4px">내 방향 맞추기</h2>
+<p class="main"><span>지금</span><b id="hdnow">${esc(headText())}</b></p>
+<p class="note" style="margin-top:2px">파란 부채꼴이 휴대폰 윗부분이 향한 쪽이에요. 실제와 다르면 아래 순서대로 맞추세요.</p>
+<p class="sec">1. 나침반 다시 보정</p>
+<p class="note" style="margin-top:0">휴대폰을 들고 공중에 <b>숫자 8</b>을 크게 3~4번 그리세요. 자석 케이스·카드지갑은 잠깐 떼세요.</p>
+<button type="button" class="btn" data-act="hreset" style="width:100%;margin-top:6px">8자 그렸어요 · 방향 다시 읽기</button>
+<p class="sec">2. 보이는 곳으로 맞추기 (가장 정확해요)</p>
+<p class="note" style="margin-top:0">휴대폰을 정면으로 들고, 정면에 보이는 장소(예: 가운데 화산, 앞의 어트랙션)를 지도에서 누르세요. 부채꼴이 그쪽으로 맞춰져요.</p>
+<button type="button" class="btn ok" data-act="hcalib" style="width:100%;margin-top:6px">지도에서 정면 장소 찍기</button>
+<p class="sec">3. 조금씩 돌리기</p>
+<div class="hdbtns"><button type="button" class="btn" data-act="hrot" data-d="-15">⟲ 15°</button><button type="button" class="btn" data-act="hrot" data-d="-5">⟲ 5°</button><button type="button" class="btn" data-act="hrot" data-d="5">5° ⟳</button><button type="button" class="btn" data-act="hrot" data-d="15">15° ⟳</button></div>
+<button type="button" class="btn" data-act="hzero" style="width:100%;margin-top:8px">보정 지우기 (처음 상태로)</button>
+<p class="note">보정값은 이 휴대폰에 저장돼요. 나침반이 없는 휴대폰은 걸어가는 방향으로 표시하고, 그때는 보정이 적용되지 않아요.</p>`;
+  $('body').scrollTop = 0;
+  openSheet(true);
+  if (me) showAt(me, Math.max(map.getZoom(), 17.5));
+}
+function calibTo(ll, name) {
+  calib = false; map.getContainer().classList.remove('calib');
+  if (!me) { toast('먼저 "내 위치"를 켜 주세요.'); return; }
+  if (headSrc !== 'compass' || rawH === null) { toast('나침반 신호가 없어서 맞출 수 없어요. 휴대폰을 평평하게 들고 다시 해 보세요.', 4000); return; }
+  if (hav(me[0], me[1], ll[0], ll[1]) < 25) { toast('너무 가까운 곳이에요. 조금 더 먼 장소를 눌러 주세요.'); calib = true; map.getContainer().classList.add('calib'); return; }
+  headOff = norm360(bearing(me, ll) - rawH); if (headOff > 180) headOff -= 360;
+  saveOff(); applyHeading();
+  toast(`맞췄어요${name ? ': ' + name + ' 쪽' : ''} · 보정 ${headOff > 0 ? '+' : ''}${Math.round(headOff)}°`, 3500);
+  openSheet(true); if (view === 'heading') openHeading();
+}
+map.on('click', e => { if (calib) calibTo([e.latlng.lat, e.latlng.lng], ''); });
+
 function startLoc() {
-  if (watchId !== null) { if (me) showAt(me, 18); return; }
+  startOrient(false);
+  if (watchId !== null) { if (me) openHeading(); return; }
   if (!navigator.geolocation) { toast('이 브라우저는 위치 기능을 지원하지 않아요.'); return; }
   if (watchId !== null) { if (me) showAt(me, 18); return; }
   toast('위치를 찾는 중…');
@@ -478,6 +568,8 @@ function startLoc() {
 $('locbtn').addEventListener('click', startLoc);
 const fake = DEBUG && location.search.match(/me=([\d.]+),([\d.]+)/);
 if (fake) { watchId = -1; setTimeout(() => onPos({coords: {latitude: +fake[1], longitude: +fake[2], accuracy: 8}}), 800); }
+const fakeH = DEBUG && location.search.match(/hd=([\d.]+)/);
+if (fakeH) { orientOn = true; setInterval(() => { lastCompass = Date.now(); setHeading(+fakeH[1], 'compass'); }, 500); }
 
 let lastSP = 0;
 function updateDistances(force) {
@@ -751,6 +843,10 @@ $('body').addEventListener('click', e => {
     if (act === 'edit') { editing = !editing; resetArm = 0; renderList(); }
     else if (act === 'pick') renderPicker();
     else if (act === 'done') toggleDone(i);
+    else if (act === 'hcalib') { if (!me) { toast('먼저 "내 위치"를 켜 주세요.'); return; } calib = true; map.getContainer().classList.add('calib'); openSheet(false); toast('정면에 보이는 장소를 지도에서 누르세요.', 5000); }
+    else if (act === 'hrot') { if (headSrc !== 'compass') { toast('나침반 신호가 있을 때만 돌릴 수 있어요.'); return; } headOff += +a.dataset.d; if (headOff > 180) headOff -= 360; if (headOff < -180) headOff += 360; saveOff(); applyHeading(); }
+    else if (act === 'hzero') { headOff = 0; saveOff(); applyHeading(); toast('보정을 지웠어요.'); }
+    else if (act === 'hreset') { rawH = null; applyHeading(); startOrient(true); toast('방향을 다시 읽었어요.'); }
     else if (act === 'st-' || act === 'st+') { const q = PLAN[i]; if (q) { q.stay = Math.max(0, Math.min(240, (q.stay ?? stayFor(q.id)) + (act === 'st+' ? 5 : -5))); planChanged(); } }
     else if (act === 'up') movePlan(i, -1);
     else if (act === 'down') movePlan(i, 1);
