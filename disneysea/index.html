@@ -39,6 +39,22 @@ a{color:inherit}
 .ib.on{background:#13212E;color:#fff;border-color:#13212E}
 .ib.add,.btn.add{background:#E6F6F0;border-color:#B7E4D4;color:#0F766E}
 .row.ed{cursor:default}
+.prow{display:flex;align-items:stretch;border-bottom:1px solid var(--line)}
+.prow .row{border-bottom:0;flex:1;min-width:0}
+.prow.dn .row{opacity:.55}
+.prow.nx{background:#FFF8EB;box-shadow:inset 4px 0 #F59E0B;border-radius:4px}
+.row .tm small{display:block;font:700 11px 'Noto Sans KR',sans-serif;color:var(--mute);letter-spacing:0}
+.ck{flex:none;width:56px;margin:7px 0 7px 4px;border-radius:12px;border:1.5px solid #B7E4D4;background:#E6F6F0;color:#0F766E;font-weight:800;font-size:12px;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.ck b{font-size:17px}
+.ck[aria-pressed=true]{background:#0F766E;color:#fff;border-color:#0F766E}
+.btn.ok{background:#0F766E;color:#fff;border-color:transparent}
+.row small.warn,.warn{color:#B91C1C;font-weight:700}
+.row small.okc,.okc{color:#0F766E;font-weight:700}
+.ef{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;color:var(--mute);padding-top:4px}
+.ef .mv{min-width:36px;min-height:36px}
+.ef b{color:var(--ink);min-width:3em;text-align:center}
+.tdn{width:4.6em;text-align:center;font:700 16px 'Noto Sans KR',sans-serif;padding:7px 4px;border:1px solid #B7E4D4;border-radius:8px;background:#E6F6F0;color:#13212E}
+.mk.dn{opacity:.55}
 .tin{width:4.6em;text-align:center;font:700 16px 'Noto Sans KR',sans-serif;padding:7px 4px;border:1px solid var(--line);border-radius:8px;background:#fff;color:#13212E}
 .eb{display:flex;gap:4px;align-items:center}
 .eb small{color:var(--mute);font-size:12px}
@@ -170,26 +186,89 @@ let SP = null;           // shortest paths from my position {dist, prev, src, at
 let me = null, meMarker = null, meAcc = null, watchId = null, target = null, routeLine = null, planLayer = L.layerGroup().addTo(map), sel = null;
 
 // ---------- my plan (editable; saved on this phone) ----------
-const PLAN_KEY = 'dsea-plan-v1';
-const defaultPlan = () => D.TL.map(s => ({id: s.id, t: s.t, note: s.note, label: s.id === 's1' || s.id === '6' ? s.name : ''}));
-let PLAN = defaultPlan(), LEGS = [], PLAN_TOTAL = 0;
-try { const p = JSON.parse(localStorage.getItem(PLAN_KEY) || 'null'); if (Array.isArray(p) && p.length >= 2 && p.every(x => x && PLACES[x.id])) PLAN = p; } catch (e) {}
-const savePlan = () => { try { localStorage.setItem(PLAN_KEY, JSON.stringify(PLAN)); } catch (e) {} };
+const PLAN_KEY = 'dsea-plan-v2', OLD_KEY = 'dsea-plan-v1';
 const mins = t => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
-function planColors() { let c = '#2563EB'; return PLAN.map(p => { const m = mins(p.t); if (m !== null) c = m < 720 ? '#2563EB' : '#EA580C'; return c; }); }
+const hm = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); };
+const EXIT_BY = 17 * 60 + 15;   // leave the park by 17:15 for the 17:45 limousine bus
+// minutes spent at each place (queue + ride / meal), rough estimates you can change with +/-
+const STAY = {s2: 30, s3: 20, s4: 60, s5: 20, '6': 60, s7: 20, s8: 30, s9: 45, s10: 25, x1: 30, x2: 30, a_soarin: 60, a_fortress: 20, a_turtle: 35, a_railAW: 15, a_railPD: 15, a_nemo: 25, a_tink: 25, a_sinbad: 25, a_jasmine: 20, a_caravan: 15, a_flounder: 25, a_scuttle: 20, a_jelly: 20, a_blowfish: 20, a_whirlpool: 20, a_ariel: 20, a_20k: 25};
+const stayFor = id => STAY[id] ?? (PLACES[id] && PLACES[id].kind === 'food' ? 45 : 30);
+const FIX0 = {s5: 'dpa', s7: 'dpa', s8: 'show', s10: 'dpa'};   // default fixed start times (DPA return time, show time)
+function defaultPlan() {
+  const n = D.TL.length;
+  return D.TL.map((s, i) => {
+    const first = i === 0, last = i === n - 1;
+    return {id: s.id, t: first || FIX0[s.id] ? s.t : '', k: first ? 'open' : (FIX0[s.id] || ''), stay: first || last ? 0 : stayFor(s.id), done: 0,
+      note: last ? '17:15까지 퇴장 → 로커 → 17:45 리무진 ④번 승강장' : s.note,
+      label: first ? '입장' : last ? '입구 도착 · 간식·기념품 → 퇴장' : s.id === '6' ? s.name : ''};
+  });
+}
+let PLAN = defaultPlan(), LEGS = [], PLAN_TOTAL = 0;
+const today = () => new Date().toDateString();
+function fixPlan(p) {
+  return p.map((x, i) => ({id: x.id, t: x.t || '', k: x.t ? (x.k || 'me') : '', stay: i === 0 || i === p.length - 1 ? 0 : (Number.isFinite(x.stay) ? x.stay : stayFor(x.id)),
+    done: x.done && new Date(x.done).toDateString() === today() ? x.done : 0, note: x.note || '', label: x.label || ''}));
+}
+try {
+  const ok = p => Array.isArray(p) && p.length >= 2 && p.every(x => x && PLACES[x.id]);
+  const v2 = JSON.parse(localStorage.getItem(PLAN_KEY) || 'null');
+  if (ok(v2)) PLAN = fixPlan(v2);
+  else {
+    const v1 = JSON.parse(localStorage.getItem(OLD_KEY) || 'null');
+    if (ok(v1)) {   // keep the order from the earlier version; untouched default times become automatic
+      const def = defaultPlan(), orig = {};
+      D.TL.forEach((s, i) => { if (i > 0 && i < D.TL.length - 1) orig[s.id] = s.t; });
+      PLAN = fixPlan(v1.map((x, i) => {
+        if (i === 0) return def[0];
+        if (i === v1.length - 1) return def[def.length - 1];
+        const d = def.find(y => y.id === x.id);
+        if (d && (!x.t || x.t === orig[x.id])) return d;
+        return {id: x.id, t: x.t || '', k: x.t ? 'me' : '', note: x.note || '', label: x.label || ''};
+      }));
+    }
+  }
+} catch (e) {}
+const savePlan = () => { try { localStorage.setItem(PLAN_KEY, JSON.stringify(PLAN)); } catch (e) {} };
 const planLabel = p => p.label || PLACES[p.id].name;
+const lastDone = () => { let k = -1; PLAN.forEach((p, i) => { if (p.done) k = i; }); return k; };
+function walkMin(i) {   // walking minutes from PLAN[i] to PLAN[i + 1]
+  const g = LEGS[i]; if (g) return g.m / WALK_MPM;
+  const a = POS[PLAN[i].id], b = POS[PLAN[i + 1].id];
+  if (!a || !b) return 5;
+  return hav(a[0], a[1], b[0], b[1]) * 1.35 / WALK_MPM;
+}
+function schedule() {
+  const n = PLAN.length, ld = lastDone(), E = [];
+  let clock = null;
+  for (let i = 0; i < n; i++) {
+    const p = PLAN[i], fx = mins(p.t);
+    if (p.done) { const d = new Date(p.done), t = d.getHours() * 60 + d.getMinutes(); E.push({done: true, dep: t, start: t}); clock = t; continue; }
+    if (i === 0 && ld > 0) { E.push({done: true, implied: true}); continue; }   // later items done, so we are already inside
+    if (i < ld) { E.push({skip: true}); continue; }
+    const arr = i === 0 ? (fx ?? 540) : clock + Math.round(walkMin(i - 1));
+    const start = fx !== null && i > 0 ? Math.max(arr, fx) : arr;
+    const wait = fx !== null && i > 0 ? Math.max(0, fx - arr) : 0;
+    const late = fx !== null && i > 0 ? arr - fx - (p.k === 'dpa' ? 60 : 0) : 0;
+    const stay = i === 0 || i === n - 1 ? 0 : (p.stay ?? stayFor(p.id));
+    E.push({arr, start, wait, late, stay, dep: start + stay});
+    clock = start + stay;
+  }
+  const nx = E.findIndex(e => !e.done && !e.skip); if (nx >= 0) E[nx].next = true;
+  return E;
+}
+function planColors(E) { E = E || schedule(); return E.map(e => e.done || e.skip ? '#9CA3AF' : (e.start < 720 ? '#2563EB' : '#EA580C')); }
 
 function divIcon(cls, style, txt, w, h) { return L.divIcon({className: '', html: `<div class="${cls}" style="${style}">${esc(txt)}</div>`, iconSize: [w, h], iconAnchor: [w / 2, h / 2]}); }
 function markSel(id) { Object.entries(MARK).forEach(([k, m]) => { const el = m.getElement(); if (el && el.firstChild) el.firstChild.classList.toggle('sel', k === id); }); }
 function refreshMarkers() {
   const cols = planColors(), num = {};
-  PLAN.forEach((p, i) => { if (p.id !== 's1' && !num[p.id]) num[p.id] = {n: i + 1, c: cols[i]}; });
+  PLAN.forEach((p, i) => { if (p.id !== 's1' && !num[p.id]) num[p.id] = {n: i + 1, c: cols[i], d: !!p.done}; });
   for (const id of Object.keys(PLACES)) {
     const ll = POS[id]; if (!ll) continue;
     const p = PLACES[id];
     let icon, z = 0, lc = 'lbl';
     if (id === 's1') { icon = divIcon('mk', 'background:#2563EB;width:46px;border-radius:15px', '1·' + PLAN.length, 46, 30); z = 600; }
-    else if (num[id]) { icon = divIcon('mk', 'background:' + num[id].c, num[id].n, 30, 30); z = 500; }
+    else if (num[id]) { icon = divIcon('mk' + (num[id].d ? ' dn' : ''), 'background:' + num[id].c, num[id].d ? '✓' : num[id].n, 30, 30); z = num[id].d ? 300 : 500; }
     else if (p.kind === 'food') icon = divIcon('mk r', '', p.badge, 26, 26);
     else { icon = L.divIcon({className: '', html: `<div class="mk x${p.closed ? ' off' : ''}"></div>`, iconSize: [18, 18], iconAnchor: [9, 9]}); lc = 'lbl lx'; }
     if (!MARK[id]) {
@@ -349,15 +428,16 @@ async function loadGraph() {
 function drawPlan() {
   planLayer.clearLayers(); LEGS = []; PLAN_TOTAL = 0;
   if (!G) return 0;
-  const cols = planColors();
+  const lines = [];
   for (let i = 0; i < PLAN.length - 1; i++) {
     const a = POS[PLAN[i].id], b = POS[PLAN[i + 1].id];
     if (!a || !b) { LEGS.push(null); continue; }
     if (PLAN[i].id === PLAN[i + 1].id) { LEGS.push({m: 0}); continue; }
     const r = routeBetween(a, b); if (!r) { LEGS.push(null); continue; }
-    LEGS.push({m: r.m}); PLAN_TOTAL += r.m;
-    L.polyline(r.pts, {color: cols[i], weight: 5, opacity: .75, dashArray: '2 9', lineCap: 'round'}).addTo(planLayer);
+    LEGS.push({m: r.m}); PLAN_TOTAL += r.m; lines.push([i, r.pts]);
   }
+  const cols = planColors(), ld = lastDone();
+  for (const [i, pts] of lines) L.polyline(pts, {color: i < ld ? '#9CA3AF' : cols[i + 1] === '#9CA3AF' ? cols[i] : cols[i + 1], weight: 5, opacity: i < ld ? .35 : .8, dashArray: '2 9', lineCap: 'round'}).addTo(planLayer);
   return PLAN_TOTAL;
 }
 
@@ -444,26 +524,61 @@ $('rclear').addEventListener('click', () => { target = null; drawRoute(); });
 // ---------- sheet ----------
 let view = 'list', tab = 'tl', editing = false, resetArm = 0;
 const distLabel = id => { const d = distTo(id); return d && !d.out ? `${fmtM(d.m)}<br>${Math.max(1, Math.round(d.m / WALK_MPM))}분` : ''; };
+function schedInfo(i, e) {   // one line under the name: arrival, stay, fixed-time notes
+  const p = PLAN[i], last = i === PLAN.length - 1;
+  if (e.implied) return '<small class="okc">입장 완료</small>';
+  if (e.done) return `<small class="okc">${hm(e.dep)}에 ${i === 0 ? '입장했어요' : '탔어요'}</small>`;
+  if (e.skip) return '<small>건너뜀 · 다시 가려면 순서 편집에서 뒤로 옮기세요</small>';
+  if (i === 0) return `<small>개장 ${hm(e.start)}</small>`;
+  if (last) {
+    const slack = EXIT_BY - e.arr;
+    return `<small>도착 예상 ${hm(e.arr)} · ` + (slack >= 0 ? `<span class="okc">17:15 퇴장까지 ${slack}분 여유</span>` : `<span class="warn">17:15 퇴장보다 ${-slack}분 늦어요</span>`) + '</small>';
+  }
+  let t = `도착 ${hm(e.arr)}`;
+  if (e.wait) t += ` · ${p.k === 'show' ? '쇼 시작' : p.k === 'dpa' ? 'DPA 시간' : '정한 시간'}까지 ${e.wait}분 여유`;
+  t += ` · ${e.stay}분 → ${hm(e.dep)} 출발`;
+  let w = '';
+  if (e.late > 0) w = `<small class="warn">⚠ ${p.k === 'dpa' ? 'DPA 이용 시간(1시간)' : p.k === 'show' ? '쇼 시작' : '정한 시간'}보다 ${e.late}분 늦어요</small>`;
+  return `<small>${t}</small>${w}`;
+}
+function timeCell(i, e) {
+  const p = PLAN[i];
+  if (e.implied) return '<span class="tm">✓<small>입장</small></span>';
+  if (e.done) return `<span class="tm">${hm(e.dep)}<small>완료</small></span>`;
+  if (e.skip) return '<span class="tm">–<small>건너뜀</small></span>';
+  const fixed = i > 0 && i < PLAN.length - 1 && mins(p.t) !== null;
+  const t = i === PLAN.length - 1 ? e.arr : e.start;
+  return `<span class="tm">${hm(t)}<small>${i === 0 ? '입장' : fixed ? (p.k === 'dpa' ? 'DPA' : p.k === 'show' ? '쇼' : '고정') : '예상'}</small></span>`;
+}
 function planRows() {
-  const cols = planColors(), last = PLAN.length - 1;
-  let h = `<div class="ptools"><button type="button" class="ib${editing ? ' on' : ''}" data-act="edit">${editing ? '편집 끝내기' : '순서 편집'}</button><button type="button" class="ib add" data-act="pick">+ 어트랙션 추가</button></div>`;
-  if (editing) h += '<p class="note" style="margin:0 0 4px">▲▼로 순서를 바꾸고, ✕로 빼요. 시간 칸을 눌러 15:30처럼 바꿀 수 있어요. 입장·퇴장은 고정이에요.</p>';
+  const E = schedule(), cols = planColors(E), last = PLAN.length - 1;
+  let h = `<div class="ptools"><button type="button" class="ib${editing ? ' on' : ''}" data-act="edit">${editing ? '편집 끝내기' : '순서·시간 편집'}</button><button type="button" class="ib add" data-act="pick">+ 어트랙션 추가</button></div>`;
+  if (editing) h += '<p class="note" style="margin:0 0 4px">▲▼로 순서를 바꾸고 ✕로 빼요. <b>시작 고정</b>에 DPA·쇼 시간을 15:30처럼 넣으면 그 시간에 맞춰 계산해요. 비우면 자동이에요. <b>머무는 시간</b>은 대기+탑승 예상이에요.</p>';
+  else h += '<p class="note" style="margin:0 0 4px">타고 나오면 오른쪽 <b>✓ 탔어요</b>를 누르세요. 그 시각부터 남은 일정의 도착 시간을 다시 계산해요.</p>';
   PLAN.forEach((p, i) => {
-    const label = planLabel(p), fixed = i === 0 || i === last;
+    const label = planLabel(p), e = E[i], edge = i === 0 || i === last;
     if (editing) {
-      h += `<div class="row ed"><input class="tin" type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-i="${i}" value="${esc(p.t || '')}" aria-label="${esc(label)} 시간"><span class="nm"><span class="dot" style="background:${cols[i]}">${i + 1}</span>${esc(label)}</span><span class="eb">${fixed ? '<small>고정</small>' : `<button type="button" class="mv" data-act="up" data-i="${i}" aria-label="${esc(label)} 위로" ${i <= 1 ? 'disabled' : ''}>▲</button><button type="button" class="mv" data-act="down" data-i="${i}" aria-label="${esc(label)} 아래로" ${i >= last - 1 ? 'disabled' : ''}>▼</button><button type="button" class="mv del" data-act="del" data-i="${i}" aria-label="${esc(label)} 빼기">✕</button>`}</span></div>`;
+      const tin = (cls, val, aria) => `<input class="${cls}" type="text" inputmode="numeric" maxlength="5" placeholder="자동" data-i="${i}" value="${esc(val)}" aria-label="${esc(label)} ${aria}">`;
+      let f = '';
+      if (p.done) f = `탄 시간 ${tin('tdn', hm(e.dep), '탄 시간')}`;
+      else if (i === 0) f = `입장 시간 ${tin('tin', p.t, '입장 시간')}`;
+      else if (i < last) f = `시작 고정 ${tin('tin', p.t, '시작 고정 시간')} 머무는 시간 <button type="button" class="mv" data-act="st-" data-i="${i}" aria-label="${esc(label)} 머무는 시간 5분 줄이기">−</button><b>${e.stay ?? p.stay}분</b><button type="button" class="mv" data-act="st+" data-i="${i}" aria-label="${esc(label)} 머무는 시간 5분 늘리기">+</button>`;
+      h += `<div class="row ed"><span class="nm" style="grid-column:1/3"><span class="dot" style="background:${cols[i]}">${i + 1}</span>${esc(label)}</span><span class="eb">${edge ? '<small>고정</small>' : `<button type="button" class="mv" data-act="up" data-i="${i}" aria-label="${esc(label)} 위로" ${i <= 1 ? 'disabled' : ''}>▲</button><button type="button" class="mv" data-act="down" data-i="${i}" aria-label="${esc(label)} 아래로" ${i >= last - 1 ? 'disabled' : ''}>▼</button><button type="button" class="mv del" data-act="del" data-i="${i}" aria-label="${esc(label)} 빼기">✕</button>`}</span>${f ? `<span class="ef">${f}</span>` : ''}</div>`;
     } else {
-      h += `<button type="button" class="row" data-id="${esc(p.id)}"><span class="tm">${esc(p.t || '–')}</span><span><span class="nm"><span class="dot" style="background:${cols[i]}">${i + 1}</span>${esc(label)}</span>${p.note ? `<small>${esc(p.note)}</small>` : ''}</span><span class="ds">${distLabel(p.id)}</span></button>`;
+      const ck = i === last || e.implied ? '' : `<button type="button" class="ck" data-act="done" data-i="${i}" aria-pressed="${!!p.done}" aria-label="${esc(label)} ${p.done ? '완료 취소' : (i === 0 ? '입장 완료' : '탔어요')}"><b>✓</b>${p.done ? '완료' : i === 0 ? '입장' : '탔어요'}</button>`;
+      h += `<div class="prow${p.done || e.skip ? ' dn' : ''}${e.next ? ' nx' : ''}"><button type="button" class="row" data-id="${esc(p.id)}">${timeCell(i, e)}<span><span class="nm"><span class="dot" style="background:${cols[i]}">${i + 1}</span>${esc(label)}</span>${schedInfo(i, e)}${p.note && !p.done ? `<small>${esc(p.note)}</small>` : ''}</span><span class="ds">${p.done ? '' : distLabel(p.id)}</span></button>${ck}</div>`;
     }
     if (i < last && LEGS[i] && LEGS[i].m > 0) h += `<div class="leg">↓ 걸어서 ${fmtM(LEGS[i].m)} · 약 ${Math.max(1, Math.round(LEGS[i].m / WALK_MPM))}분</div>`;
   });
-  if (PLAN_TOTAL) h += `<p class="note"><b>계획대로 걸으면 하루 약 ${fmtM(PLAN_TOTAL)}</b></p>`;
-  if (editing) h += `<button type="button" class="btn" data-act="reset" style="width:100%;margin-top:8px">${resetArm ? '한 번 더 누르면 처음 계획으로 되돌려요' : '처음 계획으로 되돌리기'}</button>`;
+  const fin = E[last];
+  if (fin && !fin.done && !fin.skip) h += `<p class="note"><b>입구 도착 예상 ${hm(fin.arr)}</b>${PLAN_TOTAL ? ` · 계획대로 걸으면 하루 약 ${fmtM(PLAN_TOTAL)}` : ''}</p>`;
+  h += '<p class="note">머무는 시간은 대기와 탑승을 합친 대략적인 예상이에요. 실제 대기 시간은 디즈니 앱에서 보고, 편집에서 ±5분씩 맞추세요.</p>';
+  if (editing) h += `<button type="button" class="btn" data-act="reset" style="width:100%;margin-top:8px">${resetArm ? '한 번 더 누르면 처음 계획으로 되돌려요 (탄 기록도 지워져요)' : '처음 계획으로 되돌리기'}</button>`;
   return h;
 }
 function renderList() {
   view = 'list'; sel = null; markSel(null);
-  $('shtitle').textContent = tab === 'tl' ? (editing ? '내 계획 · 편집 중' : '내 계획 · 눌러서 보기') : '식당 · 눌러서 메뉴 보기';
+  $('shtitle').textContent = tab === 'tl' ? (editing ? '내 계획 · 편집 중' : '내 계획 · 예상 시간') : '식당 · 눌러서 메뉴 보기';
   let h = `<div class="tabs"><button type="button" data-tab="tl" aria-pressed="${tab === 'tl'}">내 계획</button><button type="button" data-tab="food" aria-pressed="${tab === 'food'}">식당 메뉴</button></div>`;
   if (tab === 'tl') h += planRows();
   else h += D.order.map(id => { const r = D.R[id]; return `<button type="button" class="row" data-id="${esc(id)}"><span class="dot" style="background:${id === '6' ? '#EA580C' : '#0F766E'}">${esc(r.badge)}</span><span><span class="nm">${esc(r.name)}</span><small>${esc(r.main)}</small></span><span class="ds">${distLabel(id)}</span></button>`; }).join('');
@@ -488,10 +603,24 @@ function renderPicker() {
   $('body').innerHTML = h; $('body').scrollTop = 0;
   applySheet('max');
 }
-function planChanged(msg) { savePlan(); drawPlan(); refreshMarkers(); if (view === 'list') renderList(); if (msg) toast(msg, 3200); }
+function planChanged(msg) {
+  savePlan(); drawPlan(); refreshMarkers();
+  if (view === 'list') renderList();
+  else if (view === 'detail' && sel) $('body').innerHTML = detailHTML(sel);
+  if (msg) toast(msg, 3600);
+}
+function toggleDone(i) {
+  const p = PLAN[i]; if (!p || i === PLAN.length - 1) return;
+  if (p.done) { p.done = 0; planChanged('완료를 취소하고 시간을 다시 계산했어요.'); return; }
+  p.done = Date.now();
+  const E = schedule(), nx = E.findIndex(e => e.next);
+  const nm = PLACES[p.id].short || planLabel(p);
+  const nn = nx >= 0 ? (PLAN[nx].id === 's1' || PLACES[PLAN[nx].id].kind === 'food' ? planLabel(PLAN[nx]) : PLACES[PLAN[nx].id].short) : '';
+  planChanged(nx >= 0 && nx < PLAN.length - 1 ? `✓ ${i === 0 ? '입장' : nm} 완료 · 다음 ${nn} ${hm(nx === 0 ? E[nx].start : E[nx].arr)} 도착 예상` : `✓ ${nm} 완료 · 입구 도착 예상 ${hm(E[PLAN.length - 1].arr)}`);
+}
 function addToPlan(id) {
   if (PLAN.some(p => p.id === id)) { toast('이미 계획에 있어요.'); return; }
-  PLAN.splice(PLAN.length - 1, 0, {id, t: '', note: '', label: ''});
+  PLAN.splice(PLAN.length - 1, 0, {id, t: '', k: '', stay: stayFor(id), done: 0, note: '', label: ''});
   tab = 'tl'; editing = true; view = 'list';
   planChanged('추가했어요: ' + PLACES[id].short + ' · ▲▼로 순서를 바꾸세요');
   requestAnimationFrame(() => { const rows = $('body').querySelectorAll('.row.ed'); const r = rows[PLAN.length - 2]; if (r) r.scrollIntoView({block: 'center'}); });
@@ -514,14 +643,17 @@ function detailHTML(id) {
   const d = distTo(id);
   const dl = d && !d.out ? `<span class="pill">내 위치에서 ${fmtM(d.m)} · ${fmtT(d.m)}</span>` : '';
   const miss = POS[id] ? '' : '<p class="note">이곳은 지도 데이터에서 위치를 못 찾았어요. 구글 지도 길찾기를 써 주세요.</p>';
-  const cols = planColors(), idx = PLAN.findIndex(x => x.id === id);
+  const E = schedule(), cols = planColors(E), idx = PLAN.findIndex((x, j) => x.id === id && (id !== 's1' || j === 0));
+  const ei = idx >= 0 ? E[idx] : null;
+  const doneBtn = idx >= 0 && idx < PLAN.length - 1 && !(ei && ei.implied) ? `<button type="button" class="btn ${PLAN[idx].done ? '' : 'ok'}" data-act="done" data-i="${idx}" style="width:100%;margin-top:8px">${PLAN[idx].done ? `✓ ${hm(ei.dep)}에 ${idx === 0 ? '입장' : '탔어요'} · 누르면 취소` : idx === 0 ? '✓ 입장했어요 (지금 시각으로 기록)' : '✓ 탔어요 (지금 시각으로 기록)'}</button>` : '';
+  const sched = ei ? `<p class="main"><span>${ei.done ? '완료' : ei.skip ? '건너뜀' : '예상'}</span>${schedInfo(idx, ei).replace(/<\/?small[^>]*>/g, ' ').trim()}</p>` : '';
   if (p.kind === 'food') {
     const r = D.R[id];
     const tags = r.tags.map(t => `<span class="pill${t.includes('점심') ? ' o' : ''}">${esc(t)}</span>`).join('');
     const recs = r.recs.map((m, i) => `<li><span class="n">${i ? '' : '★ '}${esc(m.n)}</span><span class="p">${esc(m.p)}</span>${m.d ? `<span class="d">${esc(m.d)}</span>` : ''}</li>`).join('');
-    const inPlan = idx >= 0 ? `<span class="pill o">내 계획 ${idx + 1}번${PLAN[idx].t ? ' · ' + esc(PLAN[idx].t) : ''}</span>` : '';
+    const inPlan = ei ? `<span class="pill o">내 계획 ${idx + 1}번${ei.done ? ' · 완료' : ei.skip ? '' : ' · ' + hm(ei.start)}</span>` : '';
     return `<div class="ph">${r.icon}<div><h2>${esc(r.name)}</h2><div class="meta"><span>${esc(r.badge)} · ${esc(r.area)}</span>${tags}${inPlan}${dl}</div></div></div>${miss}
-${goButtons(id)}${planButton(id)}
+${sched}${doneBtn}${goButtons(id)}${planButton(id)}
 <p class="main"><span>주요 메뉴</span>${esc(r.main)}</p><ul class="recs">${recs}</ul>
 <p class="sec">손님이 찍은 사진 보기</p>
 <div class="links"><a class="btn" href="${esc(gmapQ(p.q))}" ${ext}>구글 지도 방문자 사진</a><a class="btn" href="https://www.instagram.com/explore/tags/${enc(r.tag)}/" ${ext}>인스타그램 해시태그</a><a class="btn" href="https://www.google.com/search?tbm=isch&amp;q=${enc(r.jp + ' メニュー')}" ${ext}>구글 이미지 검색</a><a class="btn" href="https://www.tokyodisneyresort.jp/tds/restaurant/food/${enc(r.food)}/" ${ext}>공식 메뉴 페이지</a></div>
@@ -530,14 +662,14 @@ ${goButtons(id)}${planButton(id)}
   if (id === 's1') {
     const f = PLAN[0], l = PLAN[PLAN.length - 1];
     return `<div class="ph"><div class="num" style="background:#2563EB;font-size:20px">1·${PLAN.length}</div><div><h2>입구 (디즈니씨 플라자)</h2><div class="meta">${dl}</div></div></div>
-${goButtons(id)}<p class="main"><span>${esc(f.t)}</span>${esc(planLabel(f))} · ${esc(f.note)}</p><p class="main"><span>${esc(l.t)}</span>${esc(planLabel(l))} · ${esc(l.note)}</p>`;
+${doneBtn}${goButtons(id)}<p class="main"><span>${E[0].implied ? '✓' : E[0].done ? hm(E[0].dep) : hm(E[0].start)}</span>${esc(planLabel(f))} · ${esc(f.note)}</p><p class="main"><span>${E[PLAN.length - 1].arr !== undefined ? hm(E[PLAN.length - 1].arr) + ' 예상' : '–'}</span>${esc(planLabel(l))} · ${esc(l.note)}</p>`;
   }
   const badge = idx >= 0 ? `<div class="num" style="background:${cols[idx]}">${idx + 1}</div>` : `<div class="num" style="background:#9CA3AF">+</div>`;
-  const when = idx >= 0 ? `<span>${esc(PLAN[idx].t || '시간 미정')}</span>` : `<span>${esc(p.area)}</span>`;
+  const when = ei ? `<span>${ei.implied ? '입장 완료' : ei.done ? hm(ei.dep) + ' 완료' : ei.skip ? '건너뜀' : hm(ei.start) + ' 예상'}</span>` : `<span>${esc(p.area)}</span>`;
   const note = idx >= 0 && PLAN[idx].note ? `<p class="main">${esc(PLAN[idx].note)}</p>` : '';
   const closed = p.closed ? `<p class="note"><b>${esc(p.closed)}</b> (공식 사이트 12/8 기준)</p>` : '';
   return `<div class="ph">${badge}<div><h2>${esc(p.name)}</h2><div class="meta">${when}${dl}</div></div></div>${miss}${closed}
-${goButtons(id)}${planButton(id)}${note}`;
+${sched}${doneBtn}${goButtons(id)}${planButton(id)}${note}`;
 }
 function select(id, fromMap) {
   if (!PLACES[id]) return;
@@ -618,6 +750,8 @@ $('body').addEventListener('click', e => {
     const act = a.dataset.act, i = +a.dataset.i;
     if (act === 'edit') { editing = !editing; resetArm = 0; renderList(); }
     else if (act === 'pick') renderPicker();
+    else if (act === 'done') toggleDone(i);
+    else if (act === 'st-' || act === 'st+') { const q = PLAN[i]; if (q) { q.stay = Math.max(0, Math.min(240, (q.stay ?? stayFor(q.id)) + (act === 'st+' ? 5 : -5))); planChanged(); } }
     else if (act === 'up') movePlan(i, -1);
     else if (act === 'down') movePlan(i, 1);
     else if (act === 'del') removeAt(i);
@@ -634,13 +768,17 @@ $('body').addEventListener('click', e => {
   const r = e.target.closest('button.row'); if (r) select(r.dataset.id);
 });
 $('body').addEventListener('change', e => {
-  const inp = e.target.closest('.tin'); if (!inp) return;
-  const i = +inp.dataset.i; if (!PLAN[i]) return;
+  const inp = e.target.closest('.tin, .tdn'); if (!inp) return;
+  const i = +inp.dataset.i, q = PLAN[i]; if (!q) return;
   const v = inp.value.trim().replace(/[.\s]/g, ':');
-  let m = /^(\d{1,2}):(\d{2})$/.exec(v) || /^(\d{1,2})(\d{2})$/.exec(v);
-  if (v === '') PLAN[i].t = '';
-  else if (m && +m[1] < 24 && +m[2] < 60) PLAN[i].t = (+m[1]) + ':' + m[2];
-  else { toast('시간은 15:30처럼 써 주세요.'); inp.value = PLAN[i].t || ''; return; }
+  const m = /^(\d{1,2}):(\d{2})$/.exec(v) || /^(\d{1,2})(\d{2})$/.exec(v);
+  const good = m && +m[1] < 24 && +m[2] < 60;
+  if (inp.classList.contains('tdn')) {
+    if (!good) { toast('시간은 10:30처럼 써 주세요.'); renderList(); return; }
+    const d = new Date(q.done || Date.now()); d.setHours(+m[1], +m[2], 0, 0); q.done = d.getTime();
+  } else if (v === '') { q.t = ''; q.k = ''; }
+  else if (good) { q.t = (+m[1]) + ':' + m[2]; if (!q.k || i === 0) q.k = i === 0 ? 'open' : (q.k || 'me'); }
+  else { toast('시간은 15:30처럼 써 주세요.'); inp.value = q.t || ''; return; }
   planChanged();
 });
 
