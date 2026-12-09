@@ -1366,15 +1366,18 @@ function startSync() {
   document.addEventListener('visibilitychange', () => { if (room && document.visibilityState === 'visible') { pollRoom(); if (!es || es.readyState === 2) subscribe(); shareNow(true); } });
 }
 // ---------- see each other on the map (opt-in per phone; encrypted with the room code) ----------
-// Locations go through public MQTT brokers (no daily message cap, unlike ntfy.sh's 250/day).
-// Topic and payload are derived from / sealed with the room code, so other broker users see only noise.
+// Fast path: public MQTT brokers over WebSocket (positions every few seconds, no daily cap).
+// Slow path: ntfy.sh, which also carries the plan; it allows ~250 messages a day per network address,
+// so positions go there only every few minutes. Either path alone is enough to see each other.
+// Topics and payloads are derived from / sealed with the room code, so other relay users see only noise.
 const mqbQ = DEBUG && (location.search.match(/[?&]mqb=([^&]+)/) || [])[1];
-const BROKERS = mqbQ ? decodeURIComponent(mqbQ).split('|') : ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
+const BROKERS = mqbQ ? decodeURIComponent(mqbQ).split('|') : ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://mqtt.eclipseprojects.io/mqtt'];
 const MQTT_JS = 'https://cdn.jsdelivr.net/npm/mqtt@5.17.0/dist/mqtt.min.js';
 const BCOL = ['#DB2777', '#EA580C', '#16A34A', '#9333EA', '#0891B2', '#CA8A04'];
+const NT_GAP = 4 * 60000, NT_BEAT = 10 * 60000;   // ntfy: at most one position every 4 min, a heartbeat every 10 min
 const te = new TextEncoder(), td = new TextDecoder();
 let shareLoc = lsGet('dsea-share') === '1', myName = lsGet('dsea-name') || '';
-let mq = [], busRoom = '', locKey = null, locTopic = '', lastShare = 0, lastShareLL = null, shareBusy = false, mqLoad = null;
+let mq = [], busRoom = '', locKey = null, locTopic = '', ntLoc = '', les = null, lastShare = 0, lastShareLL = null, lastNt = 0, lastNtLL = null, ntBack = 0, shareBusy = false, mqLoad = null;
 const BUD = {};   // device id -> {n, ll, a, h, ts, col, mk}
 const b64 = u => { let s = ''; for (const x of u) s += String.fromCharCode(x); return btoa(s); };
 const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -1385,7 +1388,8 @@ function loadMqtt() {
 async function locSetup(r) {
   const k = new Uint8Array(await crypto.subtle.digest('SHA-256', te.encode('dsea-loc|' + r)));
   const t = new Uint8Array(await crypto.subtle.digest('SHA-256', te.encode('dsea-topic|' + r)));
-  return {key: await crypto.subtle.importKey('raw', k, 'AES-GCM', false, ['encrypt', 'decrypt']), topic: 'dsea2/' + Array.from(t.slice(0, 12), b => b.toString(16).padStart(2, '0')).join('')};
+  const hx = Array.from(t.slice(0, 12), b => b.toString(16).padStart(2, '0')).join('');
+  return {key: await crypto.subtle.importKey('raw', k, 'AES-GCM', false, ['encrypt', 'decrypt']), topic: 'dsea2/' + hx, nt: 'dsea-l-' + hx};
 }
 async function seal(obj) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -1397,32 +1401,65 @@ function busStart() {
   busStop();
   if (!room || !window.crypto || !crypto.subtle) return;
   const r = busRoom = room;
-  Promise.all([loadMqtt(), locSetup(r)]).then(([, ks]) => {
+  locSetup(r).then(ks => {
     if (busRoom !== r || room !== r) return;
-    locKey = ks.key; locTopic = ks.topic;
-    mq = BROKERS.map(url => {
-      const c = window.mqtt.connect(url, {clientId: 'dsea_' + myId + '_' + Math.random().toString(36).slice(2, 7), protocolVersion: 5, keepalive: 30, reconnectPeriod: 6000, connectTimeout: 12000, clean: true});
-      c.on('connect', () => { c.subscribe(locTopic + '/+', {qos: 0}); budBadge(); if (shareLoc) shareNow(true); });
-      c.on('message', (t, pl) => onBud(t, pl));
-      c.on('close', budBadge); c.on('error', er => { c.__err = String(er && er.message || er).slice(0, 80); budBadge(); });
-      return c;
+    locKey = ks.key; locTopic = ks.topic; ntLoc = ks.nt;
+    ntStart();
+    if (shareLoc) shareNow(true);
+    return loadMqtt().then(() => {
+      if (busRoom !== r || room !== r) return;
+      mq = BROKERS.map(url => {
+        const c = window.mqtt.connect(url, {clientId: 'dsea_' + myId + '_' + Math.random().toString(36).slice(2, 7), protocolVersion: 5, keepalive: 30, reconnectPeriod: 8000, connectTimeout: 12000, clean: true});
+        c.on('connect', () => { c.__err = ''; c.subscribe(locTopic + '/+', {qos: 0}); budBadge(); if (shareLoc) shareNow(true); });
+        c.on('message', (t, pl) => gotLoc(String(t).split('/').pop(), typeof pl === 'string' ? pl : td.decode(pl)));
+        c.on('close', budBadge); c.on('error', er => { c.__err = String(er && er.message || er).slice(0, 80); budBadge(); });
+        return c;
+      });
     });
-  }).catch(() => { if (busRoom === r) { busRoom = ''; toast('위치 같이 보기 서버에 연결하지 못했어요. 계획 동기화는 그대로 돼요.', 3500); } });
+  }).catch(() => {});
 }
-function busStop() { for (const c of mq) { try { c.end(true); } catch (e) {} } mq = []; busRoom = ''; for (const d of Object.keys(BUD)) budGone(d, true); }
+function busStop() {
+  for (const c of mq) { try { c.end(true); } catch (e) {} }
+  mq = []; busRoom = '';
+  if (les) { les.close(); les = null; }
+  for (const d of Object.keys(BUD)) budGone(d, true);
+}
 const busUp = () => mq.some(c => c.connected);
+const brk = c => { const o = c.options || {}; return (o.hostname || '?') + ':' + (o.port || ''); };
+const ntUp = () => !!(les && les.readyState === 1);
+function ntLine(m) { if (m && m.event === 'message' && typeof m.message === 'string') { const i = m.message.indexOf(':'); if (i > 0) gotLoc(m.message.slice(0, i), m.message.slice(i + 1)); } }
+function ntStart() {
+  if (!ntLoc) return;
+  fetch(NTFY + ntLoc + '/json?poll=1&since=30m').then(r => r.ok ? r.text() : '').then(txt => { for (const l of txt.split('\n')) { try { ntLine(JSON.parse(l)); } catch (e) {} } }).catch(() => {});
+  if (!window.EventSource) return;
+  les = new EventSource(NTFY + ntLoc + '/sse');
+  les.onopen = budBadge;
+  les.onmessage = e => { try { ntLine(JSON.parse(e.data)); } catch (x) {} };
+  les.onerror = budBadge;
+}
 function shareNow(force) {
-  if (!shareLoc || !room || !me || !locKey || !busUp() || shareBusy) return;
-  const now = Date.now();
-  if (!force && now - lastShare < 4000) return;
-  if (!force && lastShareLL && hav(lastShareLL[0], lastShareLL[1], me[0], me[1]) < 6 && now - lastShare < 25000) return;
+  if (!shareLoc || !room || !me || !locKey || shareBusy) return;
+  const now = Date.now(), up = busUp();
+  const mv = lastShareLL ? hav(lastShareLL[0], lastShareLL[1], me[0], me[1]) : 1e9;
+  const goM = up && (force || (now - lastShare >= 4000 && (mv >= 6 || now - lastShare >= 25000)));
+  const mvN = lastNtLL ? hav(lastNtLL[0], lastNtLL[1], me[0], me[1]) : 1e9;
+  const goN = !!ntLoc && now > ntBack && (force ? now - lastNt >= 60000 : now - lastNt >= NT_GAP && (mvN >= 15 || now - lastNt >= NT_BEAT));
+  if (!goM && !goN) return;
   shareBusy = true;
   const at = me.slice();
   seal({v: 1, n: myName || '같이 온 사람', ll: [+at[0].toFixed(6), +at[1].toFixed(6)], a: Math.round(meAccM || 0), h: heading === null ? null : Math.round(heading), ts: now})
-    .then(msg => { for (const c of mq) if (c.connected) c.publish(locTopic + '/' + myId, msg, {qos: 0, retain: true, properties: {messageExpiryInterval: 1800}}); lastShare = now; lastShareLL = at; })
+    .then(msg => {
+      if (goM) { for (const c of mq) if (c.connected) c.publish(locTopic + '/' + myId, msg, {qos: 0, retain: true, properties: {messageExpiryInterval: 1800}}); lastShare = now; lastShareLL = at; }
+      if (goN) { lastNt = now; lastNtLL = at; fetch(NTFY + ntLoc, {method: 'POST', body: myId + ':' + msg}).then(r => { if (r.status === 429) ntBack = Date.now() + 30 * 60000; }).catch(() => {}); }
+    })
     .catch(() => {}).then(() => { shareBusy = false; });
 }
-function shareClear() { if (!locTopic) return; for (const c of mq) if (c.connected) c.publish(locTopic + '/' + myId, '', {qos: 0, retain: true}); lastShare = 0; lastShareLL = null; }
+function shareClear() {
+  if (!locTopic) return;
+  for (const c of mq) if (c.connected) c.publish(locTopic + '/' + myId, '', {qos: 0, retain: true});
+  if (ntLoc && lastNt) fetch(NTFY + ntLoc, {method: 'POST', body: myId + ':'}).catch(() => {});
+  lastShare = 0; lastShareLL = null; lastNt = 0; lastNtLL = null;
+}
 setInterval(() => shareNow(false), 10000);
 function toggleShare() {
   if (!room) { toast('먼저 동기화를 시작해 주세요.'); return; }
@@ -1435,15 +1472,13 @@ function toggleShare() {
   } else { shareClear(); toast('내 위치 보내기를 껐어요. 서버에 남은 위치도 지웠어요.', 3500); }
   if (view === 'sync') renderSync(); else syncBadge();
 }
-function onBud(t, pl) {
-  const dev = String(t).split('/').pop();
-  if (!dev || dev === myId || !locKey) return;
-  const s = typeof pl === 'string' ? pl : td.decode(pl);
+function gotLoc(dev, s) {
+  if (!dev || dev === myId || !locKey || !/^[a-z0-9]{1,16}$/.test(dev)) return;
   if (!s) { budGone(dev); return; }
   unseal(s).then(d => {
     if (!d || d.v !== 1 || !Array.isArray(d.ll) || d.ll.length !== 2 || !d.ll.every(Number.isFinite)) return;
     if (Date.now() - d.ts > 30 * 60000) return;
-    const b = BUD[dev]; if (b && b.ts >= d.ts) return;   // same message via the second broker, or out of order
+    const b = BUD[dev]; if (b && b.ts >= d.ts) return;   // same message via another relay, or out of order
     budSet(dev, d);
   }).catch(() => {});
 }
@@ -1500,15 +1535,15 @@ setInterval(budLabels, 30000);
 function budListHTML() {
   if (!room) return '';
   const list = Object.entries(BUD);
-  const st = busUp() ? '<span class="okc">● 위치 서버 연결됨</span>' : busRoom ? '<span class="warn">● 위치 서버 연결 중…</span>' : '<span class="warn">● 위치 서버 연결 안 됨</span>';
-  const dbg = DEBUG ? `<pre id="mqdbg">${esc(mq.map(c => c.options.hostname + ':' + c.options.port + ' ' + (c.connected ? 'OK' : c.reconnecting ? 'retry' : 'wait') + (c.__err ? ' ' + c.__err : '')).join('\n') || (mqLoad ? 'mqtt.js loading/loaded' : 'no mqtt'))}</pre>` : '';
+  const st = busUp() ? '<span class="okc">● 실시간 위치 연결됨</span>' : ntUp() ? '<span class="okc">● 위치 연결됨</span> · 실시간 서버가 안 돼서 몇 분마다 바뀌어요' : busRoom ? '<span class="warn">● 위치 서버 연결 중…</span>' : '<span class="warn">● 위치 서버 연결 안 됨</span>';
+  const dbg = DEBUG ? `<pre id="mqdbg">${esc(mq.map(c => brk(c) + ' ' + (c.connected ? 'OK' : c.reconnecting ? 'retry' : 'wait') + (c.__err ? ' ' + c.__err : '')).join('\n') || (mqLoad ? 'mqtt.js loading/loaded' : 'no mqtt'))}</pre>` : '';
   if (!list.length) return dbg + `<p class="note">${st} · 아직 위치를 보내는 사람이 없어요. 상대 휴대폰에서도 <b>내 위치 보내기</b>를 켜야 보여요.</p>`;
   return `<p class="note" style="margin-bottom:0">${st}</p><ul class="budl">${list.map(([dev, b]) => { const age = Math.floor((Date.now() - b.ts) / 60000); return `<li><i style="background:${b.col}"></i><button type="button" class="row" data-id="bd_${esc(dev)}" style="padding:4px 0;min-height:40px;border:0"><span class="nm">${esc(b.n)}</span><small>${age < 1 ? '방금' : age + '분 전'}</small><span class="ds">${distLabel('bd_' + dev)}</span></button></li>`; }).join('')}</ul>`;
 }
 function budBadge() {
   syncBadge(); const bl = $('budlist'); if (bl) { const h = budListHTML(); if (bl.innerHTML !== h) bl.innerHTML = h; }
-  if (DEBUG) document.title = 'relay: ' + (mq.map(c => c.options.hostname + ':' + c.options.port + '=' + (c.connected ? 'OK' : c.reconnecting ? 'retry' : 'wait') + (c.__err ? '(' + c.__err.slice(0, 40) + ')' : '')).join(' | ') || 'none') + ' bud=' + Object.keys(BUD).length;
-  const dg = DEBUG && $('dbg'); if (dg) dg.textContent = 'relay: ' + (mq.map(c => c.options.hostname + ':' + c.options.port + ' ' + (c.connected ? 'OK' : c.reconnecting ? 'retry' : 'wait') + (c.__err ? ' ' + c.__err : '')).join(' | ') || (mqLoad ? 'mqtt.js loaded' : 'no mqtt'));
+  if (DEBUG) document.title = 'relay: ' + (mq.map(c => brk(c) + '=' + (c.connected ? 'OK' : c.reconnecting ? 'retry' : 'wait') + (c.__err ? '(' + c.__err.slice(0, 40) + ')' : '')).join(' | ') || 'none') + ' ntfy=' + (ntUp() ? 'OK' : 'no') + ' bud=' + Object.keys(BUD).length;
+  const dg = DEBUG && $('dbg'); if (dg) dg.textContent = 'relay: ' + (mq.map(c => brk(c) + ' ' + (c.connected ? 'OK' : c.reconnecting ? 'retry' : 'wait') + (c.__err ? ' ' + c.__err : '')).join(' | ') || (mqLoad ? 'mqtt.js loaded' : 'no mqtt'));
 }
 function renderSync() {
   view = 'sync'; sel = null; markSel(null);
@@ -1532,7 +1567,7 @@ function renderSync() {
 <button type="button" class="btn" data-act="spoll" style="width:100%;margin-top:10px">지금 다시 맞추기</button>
 <button type="button" class="btn" data-act="sstop" style="width:100%;margin-top:8px">${syncStopArm ? '한 번 더 누르면 이 휴대폰만 동기화를 꺼요' : '이 휴대폰 동기화 끄기'}</button>`;
   }
-  h += '<p class="note">계획 내용은 무료 중계 서버(ntfy.sh)를 거쳐 전달돼요. 링크를 아는 사람은 계획을 보고 바꿀 수 있으니 같이 가는 분에게만 보내세요. 위치는 <b>내 위치 보내기</b>를 켠 휴대폰만, 페이지를 열어 둔 동안 보내요. 링크 코드로 암호화해서 공개 중계 서버(HiveMQ·EMQX)를 거치고, 끄면 서버에 남은 마지막 위치도 지워요.</p>';
+  h += '<p class="note">계획 내용은 무료 중계 서버(ntfy.sh)를 거쳐 전달돼요. 링크를 아는 사람은 계획을 보고 바꿀 수 있으니 같이 가는 분에게만 보내세요. 위치는 <b>내 위치 보내기</b>를 켠 휴대폰만, 페이지를 열어 둔 동안 보내요. 링크 코드로 암호화해서 공개 중계 서버(HiveMQ·EMQX·Eclipse, 안 되면 ntfy.sh로 몇 분마다)를 거치고, 끄면 서버에 남은 마지막 위치도 지워요.</p>';
   $('body').innerHTML = h; $('body').scrollTop = 0;
   openSheet(true);
 }
