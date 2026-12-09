@@ -1368,7 +1368,8 @@ function startSync() {
 // ---------- see each other on the map (opt-in per phone; encrypted with the room code) ----------
 // Locations go through public MQTT brokers (no daily message cap, unlike ntfy.sh's 250/day).
 // Topic and payload are derived from / sealed with the room code, so other broker users see only noise.
-const BROKERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
+const mqbQ = DEBUG && (location.search.match(/[?&]mqb=([^&]+)/) || [])[1];
+const BROKERS = mqbQ ? decodeURIComponent(mqbQ).split('|') : ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
 const MQTT_JS = 'https://cdn.jsdelivr.net/npm/mqtt@5.17.0/dist/mqtt.min.js';
 const BCOL = ['#DB2777', '#EA580C', '#16A34A', '#9333EA', '#0891B2', '#CA8A04'];
 const te = new TextEncoder(), td = new TextDecoder();
@@ -1403,7 +1404,7 @@ function busStart() {
       const c = window.mqtt.connect(url, {clientId: 'dsea_' + myId + '_' + Math.random().toString(36).slice(2, 7), protocolVersion: 5, keepalive: 30, reconnectPeriod: 6000, connectTimeout: 12000, clean: true});
       c.on('connect', () => { c.subscribe(locTopic + '/+', {qos: 0}); budBadge(); if (shareLoc) shareNow(true); });
       c.on('message', (t, pl) => onBud(t, pl));
-      c.on('close', budBadge); c.on('error', () => {});
+      c.on('close', budBadge); c.on('error', er => { c.__err = String(er && er.message || er).slice(0, 80); });
       return c;
     });
   }).catch(() => { if (busRoom === r) { busRoom = ''; toast('위치 같이 보기 서버에 연결하지 못했어요. 계획 동기화는 그대로 돼요.', 3500); } });
@@ -1500,7 +1501,8 @@ function budListHTML() {
   if (!room) return '';
   const list = Object.entries(BUD);
   const st = busUp() ? '<span class="okc">● 위치 서버 연결됨</span>' : busRoom ? '<span class="warn">● 위치 서버 연결 중…</span>' : '<span class="warn">● 위치 서버 연결 안 됨</span>';
-  if (!list.length) return `<p class="note">${st} · 아직 위치를 보내는 사람이 없어요. 상대 휴대폰에서도 <b>내 위치 보내기</b>를 켜야 보여요.</p>`;
+  const dbg = DEBUG ? `<pre id="mqdbg">${esc(mq.map(c => c.options.hostname + ':' + c.options.port + ' ' + (c.connected ? 'OK' : c.reconnecting ? 'retry' : 'wait') + (c.__err ? ' ' + c.__err : '')).join('\n') || (mqLoad ? 'mqtt.js loading/loaded' : 'no mqtt'))}</pre>` : '';
+  if (!list.length) return dbg + `<p class="note">${st} · 아직 위치를 보내는 사람이 없어요. 상대 휴대폰에서도 <b>내 위치 보내기</b>를 켜야 보여요.</p>`;
   return `<p class="note" style="margin-bottom:0">${st}</p><ul class="budl">${list.map(([dev, b]) => { const age = Math.floor((Date.now() - b.ts) / 60000); return `<li><i style="background:${b.col}"></i><button type="button" class="row" data-id="bd_${esc(dev)}" style="padding:4px 0;min-height:40px;border:0"><span class="nm">${esc(b.n)}</span><small>${age < 1 ? '방금' : age + '분 전'}</small><span class="ds">${distLabel('bd_' + dev)}</span></button></li>`; }).join('')}</ul>`;
 }
 function budBadge() { syncBadge(); const bl = $('budlist'); if (bl) bl.innerHTML = budListHTML(); }
