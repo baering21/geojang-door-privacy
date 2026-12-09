@@ -37,6 +37,16 @@ a{color:inherit}
 .zlow .lbl{display:none}
 .zmid .lbl.lx{display:none}
 .lbl.lx{background:rgba(255,255,255,.8);font-weight:600;color:#4B5563}
+.zlow .lbl.bl,.zmid .lbl.bl,.lbl.bl{display:block;background:#13212E;color:#fff;font-weight:800}
+.bud{position:relative;width:34px;height:34px}
+.bud .bc{position:absolute;inset:0;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;font:800 15px/1 'Noto Sans KR',sans-serif;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.bud .ba{position:absolute;left:50%;top:50%;width:0;height:0}
+.bud .ba::before{content:'';position:absolute;left:-7px;top:-30px;border:7px solid transparent;border-bottom:12px solid var(--c);border-top:0}
+.bud.old{opacity:.5}
+.nmin{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font:inherit;margin-top:4px}
+.budl{margin:6px 0 0;padding:0;list-style:none}
+.budl li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.budl i{width:14px;height:14px;border-radius:50%;flex:none}
 .mk.x.off{border-color:#D1D5DB}
 .ptools{display:flex;gap:8px;margin:0 0 6px}
 .ptools .ib{flex:1;min-height:42px}
@@ -426,6 +436,7 @@ function refreshMarkers() {
   for (const id of Object.keys(PLACES)) {
     const ll = POS[id]; if (!ll) continue;
     const p = PLACES[id];
+    if (p.kind === 'buddy') continue;
     let icon, z = 0, lc = 'lbl';
     if (id === 's1') { icon = divIcon('mk', 'background:#2563EB;width:46px;border-radius:15px', '1·' + PLAN.length, 46, 30); z = 600; }
     else if (num[id] && PH[id]) { icon = photoIcon(id, num[id].d ? 'dn' : 'pl', 'border-color:' + num[id].c, num[id].d ? '✓' : num[id].n, 42); z = num[id].d ? 300 : 500; }
@@ -634,6 +645,8 @@ function onPos(p) {
   }
   if (first) { showAt(me, 17.5); $('locbtn').classList.add('on'); }
   else if (headUp && followMe && !rotAnim) keepMe();
+  shareNow(false);
+  if (Object.keys(BUD).length && (first || !SP)) budLabels();
   updateDistances();
 }
 function onErr(e) {
@@ -788,7 +801,7 @@ if (CAN_ROT) {
   }});
   new CompCtl().addTo(map);
   map.on('rotate', () => {
-    drawBeam(); drawCompass();
+    drawBeam(); drawCompass(); budArrows();
     if (!autoRot && headUp) { headUp = false; followMe = false; setLocBtn(); toast('직접 돌려서 자동 회전을 껐어요. "내 위치"를 누르면 다시 켜져요.', 3500); }
   });
   map.on('dragstart', () => { if (headUp) followMe = false; });
@@ -824,6 +837,7 @@ function updateDistances(force) {
   const r = dijkstra(s.i); SP = {dist: r.dist, prev: r.prev, src: s.i, off: s.d, at: me.slice()}; lastSP = now;
   if (target) drawRoute();
   if (view === 'list' && !editing) renderList();
+  budLabels();
 }
 function distTo(id) {
   if (!SP || !POS[id]) return null;
@@ -1179,6 +1193,11 @@ ${sched}${doneBtn}${goButtons(id)}${planButton(id)}
 <div class="links"><a class="btn" href="${esc(gmapQ(p.q))}" ${ext}>구글 지도 방문자 사진</a><a class="btn" href="https://www.instagram.com/explore/tags/${enc(r.tag)}/" ${ext}>인스타그램 해시태그</a><a class="btn" href="https://www.google.com/search?tbm=isch&amp;q=${enc(r.jp + ' メニュー')}" ${ext}>구글 이미지 검색</a><a class="btn" href="https://www.tokyodisneyresort.jp/tds/restaurant/food/${enc(r.food)}/" ${ext}>공식 메뉴 페이지</a></div>
 <p class="note">메뉴·가격은 공식 사이트 12/7 기준이에요. 판타지 스프링스 식당은 앱 모바일오더로 주문해요.</p>`;
   }
+  if (p.kind === 'buddy') {
+    const b = BUD[id.slice(3)], age = b ? Math.floor((Date.now() - b.ts) / 60000) : 0;
+    return `<div class="ph"><div class="num" style="background:${b ? b.col : '#DB2777'};font-size:20px">${esc([...p.name][0] || '?')}</div><div><h2>${esc(p.name)}</h2><div class="meta"><span>${age < 1 ? '방금 받은 위치' : age + '분 전 위치'}${b && b.a ? ' · 오차 ±' + b.a + 'm' : ''}</span>${dl}</div></div></div>
+${goButtons(id)}<p class="note">같은 동기화 링크로 들어온 휴대폰이 보낸 위치예요. 상대가 위치 보내기를 끄거나 페이지를 닫으면 더 이상 바뀌지 않고, 30분이 지나면 지도에서 사라져요.</p>`;
+  }
   if (p.kind === 'wc') {
     return `<div class="ph"><div class="num" style="background:#1D4ED8;font-size:18px">WC</div><div><h2>화장실${p.area ? ' · ' + esc(p.area) : ''}</h2><div class="meta">${p.wheel ? '<span class="pill">휠체어 이용 가능</span>' : ''}${dl}</div></div></div>
 ${goButtons(id)}<p class="note">화장실 위치는 오픈스트리트맵 자료예요. 파크 안내 표지판도 같이 확인하세요.</p>`;
@@ -1303,7 +1322,7 @@ function syncBadge() {
   const t = $('syst'); if (t) t.innerHTML = syncStatus();
 }
 const syncStatus = () => !room ? '' : (syncOk ? `<span class="okc">● 연결됨</span>${syncLast ? ` · ${hm(new Date(syncLast).getHours() * 60 + new Date(syncLast).getMinutes())}에 맞춤` : ''}` : '<span class="warn">● 연결 안 됨 · 인터넷이 되면 자동으로 다시 맞춰요</span>');
-const syncBar = () => `<button type="button" class="syncbar${room ? (syncOk ? ' on' : ' off') : ''}" data-act="sync">${room ? (syncOk ? '🔗 다른 휴대폰과 동기화 중' : '🔗 동기화 연결 끊김 · 눌러서 확인') : '🔗 다른 휴대폰과 계획 같이 보기'}</button>`;
+const syncBar = () => { const nb = Object.keys(BUD).length; return `<button type="button" class="syncbar${room ? (syncOk ? ' on' : ' off') : ''}" data-act="sync">${room ? (syncOk ? '🔗 동기화 중' : '🔗 동기화 끊김 · 눌러서 확인') + (shareLoc ? ' · 📍 내 위치 보내는 중' : ' · 📍 위치 같이 보기') + (nb ? ` · 👥 ${nb}명` : '') : '🔗 다른 휴대폰과 계획·위치 같이 보기'}</button>`; };
 function publish(now) {
   if (!room) return;
   clearTimeout(pubT);
@@ -1342,10 +1361,149 @@ function startSync() {
     try { const u = new URL(location.href); u.searchParams.delete('room'); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) {}
   }
   if (!room) return;
-  pollRoom(); subscribe();
+  pollRoom(); subscribe(); busStart();
   setInterval(() => { if (room && document.visibilityState === 'visible' && (!es || es.readyState !== 1)) pollRoom(); }, 30000);
-  document.addEventListener('visibilitychange', () => { if (room && document.visibilityState === 'visible') { pollRoom(); if (!es || es.readyState === 2) subscribe(); } });
+  document.addEventListener('visibilitychange', () => { if (room && document.visibilityState === 'visible') { pollRoom(); if (!es || es.readyState === 2) subscribe(); shareNow(true); } });
 }
+// ---------- see each other on the map (opt-in per phone; encrypted with the room code) ----------
+// Locations go through public MQTT brokers (no daily message cap, unlike ntfy.sh's 250/day).
+// Topic and payload are derived from / sealed with the room code, so other broker users see only noise.
+const BROKERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
+const MQTT_JS = 'https://cdn.jsdelivr.net/npm/mqtt@5.17.0/dist/mqtt.min.js';
+const BCOL = ['#DB2777', '#EA580C', '#16A34A', '#9333EA', '#0891B2', '#CA8A04'];
+const te = new TextEncoder(), td = new TextDecoder();
+let shareLoc = lsGet('dsea-share') === '1', myName = lsGet('dsea-name') || '';
+let mq = [], busRoom = '', locKey = null, locTopic = '', lastShare = 0, lastShareLL = null, shareBusy = false, mqLoad = null;
+const BUD = {};   // device id -> {n, ll, a, h, ts, col, mk}
+const b64 = u => { let s = ''; for (const x of u) s += String.fromCharCode(x); return btoa(s); };
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+function loadMqtt() {
+  if (window.mqtt) return Promise.resolve();
+  return mqLoad || (mqLoad = new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = MQTT_JS; sc.onload = ok; sc.onerror = () => { mqLoad = null; no(); }; document.head.appendChild(sc); }));
+}
+async function locSetup(r) {
+  const k = new Uint8Array(await crypto.subtle.digest('SHA-256', te.encode('dsea-loc|' + r)));
+  const t = new Uint8Array(await crypto.subtle.digest('SHA-256', te.encode('dsea-topic|' + r)));
+  return {key: await crypto.subtle.importKey('raw', k, 'AES-GCM', false, ['encrypt', 'decrypt']), topic: 'dsea2/' + Array.from(t.slice(0, 12), b => b.toString(16).padStart(2, '0')).join('')};
+}
+async function seal(obj) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, locKey, te.encode(JSON.stringify(obj))));
+  const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return b64(out);
+}
+async function unseal(s) { const u = unb64(s); return JSON.parse(td.decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: u.slice(0, 12)}, locKey, u.slice(12)))); }
+function busStart() {
+  busStop();
+  if (!room || !window.crypto || !crypto.subtle) return;
+  const r = busRoom = room;
+  Promise.all([loadMqtt(), locSetup(r)]).then(([, ks]) => {
+    if (busRoom !== r || room !== r) return;
+    locKey = ks.key; locTopic = ks.topic;
+    mq = BROKERS.map(url => {
+      const c = window.mqtt.connect(url, {clientId: 'dsea_' + myId + '_' + Math.random().toString(36).slice(2, 7), protocolVersion: 5, keepalive: 30, reconnectPeriod: 6000, connectTimeout: 12000, clean: true});
+      c.on('connect', () => { c.subscribe(locTopic + '/+', {qos: 0}); budBadge(); if (shareLoc) shareNow(true); });
+      c.on('message', (t, pl) => onBud(t, pl));
+      c.on('close', budBadge); c.on('error', () => {});
+      return c;
+    });
+  }).catch(() => { if (busRoom === r) { busRoom = ''; toast('위치 같이 보기 서버에 연결하지 못했어요. 계획 동기화는 그대로 돼요.', 3500); } });
+}
+function busStop() { for (const c of mq) { try { c.end(true); } catch (e) {} } mq = []; busRoom = ''; for (const d of Object.keys(BUD)) budGone(d, true); }
+const busUp = () => mq.some(c => c.connected);
+function shareNow(force) {
+  if (!shareLoc || !room || !me || !locKey || !busUp() || shareBusy) return;
+  const now = Date.now();
+  if (!force && now - lastShare < 4000) return;
+  if (!force && lastShareLL && hav(lastShareLL[0], lastShareLL[1], me[0], me[1]) < 6 && now - lastShare < 25000) return;
+  shareBusy = true;
+  const at = me.slice();
+  seal({v: 1, n: myName || '같이 온 사람', ll: [+at[0].toFixed(6), +at[1].toFixed(6)], a: Math.round(meAccM || 0), h: heading === null ? null : Math.round(heading), ts: now})
+    .then(msg => { for (const c of mq) if (c.connected) c.publish(locTopic + '/' + myId, msg, {qos: 0, retain: true, properties: {messageExpiryInterval: 1800}}); lastShare = now; lastShareLL = at; })
+    .catch(() => {}).then(() => { shareBusy = false; });
+}
+function shareClear() { if (!locTopic) return; for (const c of mq) if (c.connected) c.publish(locTopic + '/' + myId, '', {qos: 0, retain: true}); lastShare = 0; lastShareLL = null; }
+setInterval(() => shareNow(false), 10000);
+function toggleShare() {
+  if (!room) { toast('먼저 동기화를 시작해 주세요.'); return; }
+  shareLoc = !shareLoc; lsSet('dsea-share', shareLoc ? '1' : '');
+  if (shareLoc) {
+    startLoc();
+    if (!busRoom) busStart();
+    shareNow(true);
+    toast(me ? '내 위치를 보내기 시작했어요. 같은 링크로 들어온 휴대폰 지도에 보여요.' : '위치를 찾으면 바로 보내요.', 3500);
+  } else { shareClear(); toast('내 위치 보내기를 껐어요. 서버에 남은 위치도 지웠어요.', 3500); }
+  if (view === 'sync') renderSync(); else syncBadge();
+}
+function onBud(t, pl) {
+  const dev = String(t).split('/').pop();
+  if (!dev || dev === myId || !locKey) return;
+  const s = typeof pl === 'string' ? pl : td.decode(pl);
+  if (!s) { budGone(dev); return; }
+  unseal(s).then(d => {
+    if (!d || d.v !== 1 || !Array.isArray(d.ll) || d.ll.length !== 2 || !d.ll.every(Number.isFinite)) return;
+    if (Date.now() - d.ts > 30 * 60000) return;
+    const b = BUD[dev]; if (b && b.ts >= d.ts) return;   // same message via the second broker, or out of order
+    budSet(dev, d);
+  }).catch(() => {});
+}
+function budSet(dev, d) {
+  const id = 'bd_' + dev, nm = String(d.n || '같이 온 사람').slice(0, 12), fresh = !BUD[dev];
+  const b = BUD[dev] || (BUD[dev] = {col: BCOL[[...dev].reduce((a, c) => a + c.charCodeAt(0), 0) % BCOL.length]});
+  const old = b.ll;
+  Object.assign(b, {n: nm, ll: d.ll, a: d.a, h: Number.isFinite(d.h) ? d.h : null, ts: d.ts});
+  PLACES[id] = {kind: 'buddy', name: nm, short: nm, q: d.ll[0] + ',' + d.ll[1], area: ''};
+  POS[id] = d.ll;
+  if (!b.mk) {
+    b.mk = L.marker(d.ll, {icon: L.divIcon({className: '', html: `<div class="bud" style="--c:${b.col}"><span class="ba"></span><span class="bc"></span></div>`, iconSize: [34, 34], iconAnchor: [17, 17]}), zIndexOffset: 900, keyboard: true, title: nm}).addTo(map);
+    b.mk.on('click', () => { if (calib) calibTo(POS[id], nm); else select(id, true); });
+    b.mk.bindTooltip('', {permanent: true, direction: 'right', offset: [18, 0], className: 'lbl bl'});
+  } else b.mk.setLatLng(d.ll);
+  const el = b.mk.getElement();
+  if (el) el.querySelector('.bc').textContent = [...nm][0] || '?';
+  budArrows(); budLabels();
+  if (fresh) { toast(`${nm} 위치가 지도에 보여요.`, 3000); budBadge(); }
+  if (target === id && (!old || hav(old[0], old[1], d.ll[0], d.ll[1]) > 5)) drawRoute();
+  if (view === 'detail' && sel === id) $('body').innerHTML = detailHTML(id);
+}
+function budGone(dev, quiet) {
+  const b = BUD[dev]; if (!b) return;
+  const id = 'bd_' + dev;
+  if (b.mk) map.removeLayer(b.mk);
+  delete BUD[dev]; delete PLACES[id]; delete POS[id];
+  if (target === id) { target = null; drawRoute(); }
+  if (sel === id && view === 'detail') renderList();
+  if (!quiet) toast(`${b.n} 위치 보내기가 꺼졌어요.`, 3000);
+  budBadge();
+}
+function budArrows() {
+  const bb = getB();
+  for (const b of Object.values(BUD)) {
+    const el = b.mk && b.mk.getElement(), a = el && el.querySelector('.ba'); if (!a) continue;
+    if (b.h === null) a.style.display = 'none'; else { a.style.display = ''; a.style.transform = `rotate(${b.h + bb}deg)`; }
+  }
+}
+function budLabels() {
+  const now = Date.now();
+  for (const [dev, b] of Object.entries(BUD)) {
+    if (!b.mk) continue;
+    const age = Math.floor((now - b.ts) / 60000);
+    if (age >= 30) { budGone(dev, true); continue; }
+    const d = distTo('bd_' + dev);
+    const far = d && !d.out ? fmtM(d.m) : me ? fmtM(hav(me[0], me[1], b.ll[0], b.ll[1])) : '';
+    b.mk.setTooltipContent(esc(b.n) + (far ? ' · ' + far : '') + (age >= 2 ? ` · ${age}분 전` : ''));
+    const el = b.mk.getElement(); if (el && el.firstChild) el.firstChild.classList.toggle('old', age >= 3);
+  }
+  const bl = $('budlist'); if (bl) bl.innerHTML = budListHTML();
+}
+setInterval(budLabels, 30000);
+function budListHTML() {
+  if (!room) return '';
+  const list = Object.entries(BUD);
+  const st = busUp() ? '<span class="okc">● 위치 서버 연결됨</span>' : busRoom ? '<span class="warn">● 위치 서버 연결 중…</span>' : '<span class="warn">● 위치 서버 연결 안 됨</span>';
+  if (!list.length) return `<p class="note">${st} · 아직 위치를 보내는 사람이 없어요. 상대 휴대폰에서도 <b>내 위치 보내기</b>를 켜야 보여요.</p>`;
+  return `<p class="note" style="margin-bottom:0">${st}</p><ul class="budl">${list.map(([dev, b]) => { const age = Math.floor((Date.now() - b.ts) / 60000); return `<li><i style="background:${b.col}"></i><button type="button" class="row" data-id="bd_${esc(dev)}" style="padding:4px 0;min-height:40px;border:0"><span class="nm">${esc(b.n)}</span><small>${age < 1 ? '방금' : age + '분 전'}</small><span class="ds">${distLabel('bd_' + dev)}</span></button></li>`; }).join('')}</ul>`;
+}
+function budBadge() { syncBadge(); const bl = $('budlist'); if (bl) bl.innerHTML = budListHTML(); }
 function renderSync() {
   view = 'sync'; sel = null; markSel(null);
   $('shtitle').textContent = '← 목록으로';
@@ -1353,17 +1511,22 @@ function renderSync() {
   if (!room) {
     h += `<p class="main">켜면 <b>순서·시간·탔어요 기록</b>이 링크를 연 다른 휴대폰과 실시간으로 맞춰져요. 어느 휴대폰에서 바꿔도 양쪽에 같이 바뀌어요.</p>
 <button type="button" class="btn ok" data-act="sstart" style="width:100%;margin-top:8px">동기화 시작하고 링크 만들기</button>
-<p class="note">지금 이 휴대폰의 계획이 기준이 돼요. 위치, 방향 보정, 오늘 걸음은 휴대폰마다 따로예요.</p>`;
+<p class="note">지금 이 휴대폰의 계획이 기준이 돼요. 동기화를 켜면 같이 간 사람의 위치도 지도에서 볼 수 있어요(각자 켰을 때만).</p>`;
   } else {
     h += `<p class="main" id="syst">${syncStatus()}</p>
 <p class="sec">다른 휴대폰에서 이 링크를 여세요</p>
 <input class="lnk" readonly value="${esc(roomLink())}" aria-label="동기화 링크">
 <div class="links" style="margin-top:6px"><button type="button" class="btn ok" data-act="sshare">카톡 등으로 보내기</button><button type="button" class="btn" data-act="scopy">링크 복사</button></div>
 <p class="note">링크를 열면 그 휴대폰의 계획이 이 계획으로 바뀌고, 그다음부터는 서로 실시간으로 맞춰져요.</p>
+<p class="sec">📍 위치 같이 보기</p>
+<p class="note" style="margin-top:0">각자 휴대폰에서 <b>내 위치 보내기</b>를 켜면, 같은 링크로 들어온 휴대폰 지도에 서로의 위치가 보여요. 위치를 누르면 그 사람까지 길 안내도 돼요.</p>
+<label class="note" style="display:block;margin-top:4px">지도에 보일 내 이름<input class="nmin" maxlength="8" placeholder="예: 대원" value="${esc(myName)}" aria-label="지도에 보일 내 이름"></label>
+<button type="button" class="btn ${shareLoc ? '' : 'ok'}" data-act="lshare" aria-pressed="${shareLoc}" style="width:100%;margin-top:8px">${shareLoc ? '📍 내 위치 보내는 중 · 누르면 끄기' : '📍 내 위치 보내기 켜기'}</button>
+<div id="budlist">${budListHTML()}</div>
 <button type="button" class="btn" data-act="spoll" style="width:100%;margin-top:10px">지금 다시 맞추기</button>
 <button type="button" class="btn" data-act="sstop" style="width:100%;margin-top:8px">${syncStopArm ? '한 번 더 누르면 이 휴대폰만 동기화를 꺼요' : '이 휴대폰 동기화 끄기'}</button>`;
   }
-  h += '<p class="note">계획 내용은 무료 중계 서버(ntfy.sh)를 거쳐 전달돼요. 링크를 아는 사람은 계획을 보고 바꿀 수 있으니 같이 가는 분에게만 보내세요. 이름이나 위치는 보내지 않아요.</p>';
+  h += '<p class="note">계획 내용은 무료 중계 서버(ntfy.sh)를 거쳐 전달돼요. 링크를 아는 사람은 계획을 보고 바꿀 수 있으니 같이 가는 분에게만 보내세요. 위치는 <b>내 위치 보내기</b>를 켠 휴대폰만, 페이지를 열어 둔 동안 보내요. 링크 코드로 암호화해서 공개 중계 서버(HiveMQ·EMQX)를 거치고, 끄면 서버에 남은 마지막 위치도 지워요.</p>';
   $('body').innerHTML = h; $('body').scrollTop = 0;
   openSheet(true);
 }
@@ -1386,13 +1549,14 @@ $('body').addEventListener('click', e => {
     else if (act === 'ridden') markRidden(a.dataset.id);
     else if (act === 'rrain') { recRain = !recRain; try { localStorage.setItem('dsea-rain', recRain ? '1' : '0'); } catch (err) {} renderList(); toast(recRain ? '실내 어트랙션을 먼저 보여 줘요.' : '날씨는 빼고 인기와 거리로만 정렬해요.'); }
     else if (act === 'sync') renderSync();
-    else if (act === 'sstart') { room = newRoom(); lsSet('dsea-room', room); if (!planTs) { planTs = Date.now(); saveTs(); } publish(true); subscribe(); renderSync(); toast('동기화를 켰어요. 링크를 같이 가는 분에게 보내세요.', 3500); }
+    else if (act === 'sstart') { room = newRoom(); lsSet('dsea-room', room); if (!planTs) { planTs = Date.now(); saveTs(); } publish(true); subscribe(); busStart(); renderSync(); toast('동기화를 켰어요. 링크를 같이 가는 분에게 보내세요.', 3500); }
     else if (act === 'sshare') { const url = roomLink(); if (navigator.share) navigator.share({title: '디즈니씨 12/9 계획', text: '디즈니씨 계획 같이 보기 (열면 계획이 맞춰져요)', url}).catch(() => {}); else copyLink(url); }
     else if (act === 'scopy') copyLink(roomLink());
     else if (act === 'spoll') pollRoom(true);
+    else if (act === 'lshare') toggleShare();
     else if (act === 'sstop') {
       if (!syncStopArm) { syncStopArm = 1; renderSync(); setTimeout(() => { if (syncStopArm) { syncStopArm = 0; if (view === 'sync') renderSync(); } }, 4000); }
-      else { syncStopArm = 0; if (es) { es.close(); es = null; } room = ''; lsSet('dsea-room', ''); syncOk = false; renderSync(); toast('이 휴대폰의 동기화를 껐어요. 계획은 그대로 남아 있어요.', 3500); }
+      else { syncStopArm = 0; if (es) { es.close(); es = null; } shareClear(); setTimeout(busStop, 600); room = ''; lsSet('dsea-room', ''); syncOk = false; renderSync(); toast('이 휴대폰의 동기화를 껐어요. 계획은 그대로 남아 있어요.', 3500); }
     }
     else if (act === 'hcalib') { if (!me) { toast('먼저 "내 위치"를 켜 주세요.'); return; } calib = true; map.getContainer().classList.add('calib'); openSheet(false); toast('정면에 보이는 장소를 지도에서 누르세요.', 5000); }
     else if (act === 'hrot') { if (headSrc !== 'compass') { toast('나침반 신호가 있을 때만 돌릴 수 있어요.'); return; } headOff += +a.dataset.d; if (headOff > 180) headOff -= 360; if (headOff < -180) headOff += 360; saveOff(); applyHeading(); }
@@ -1416,6 +1580,7 @@ $('body').addEventListener('click', e => {
   const r = e.target.closest('button.row'); if (r) select(r.dataset.id);
 });
 $('body').addEventListener('change', e => {
+  if (e.target.matches('.nmin')) { myName = e.target.value.trim().slice(0, 8); lsSet('dsea-name', myName); if (shareLoc) shareNow(true); toast(myName ? `지도에 "${myName}"(으)로 보여요.` : '이름을 지웠어요.'); return; }
   const inp = e.target.closest('.tin, .tdn'); if (!inp) return;
   const i = +inp.dataset.i, q = PLAN[i]; if (!q) return;
   const v = inp.value.trim().replace(/[.\s]/g, ':');
