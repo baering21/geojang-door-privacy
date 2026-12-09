@@ -1318,7 +1318,7 @@ function applyRemote(d) {
   return true;
 }
 function syncBadge() {
-  const b = document.querySelector('.syncbar'); if (b) b.outerHTML = syncBar();
+  const b = document.querySelector('.syncbar'), nh = syncBar(); if (b && b.outerHTML !== nh) b.outerHTML = nh;
   const t = $('syst'); if (t) t.innerHTML = syncStatus();
 }
 const syncStatus = () => !room ? '' : (syncOk ? `<span class="okc">● 연결됨</span>${syncLast ? ` · ${hm(new Date(syncLast).getHours() * 60 + new Date(syncLast).getMinutes())}에 맞춤` : ''}` : '<span class="warn">● 연결 안 됨 · 인터넷이 되면 자동으로 다시 맞춰요</span>');
@@ -1404,7 +1404,7 @@ function busStart() {
       const c = window.mqtt.connect(url, {clientId: 'dsea_' + myId + '_' + Math.random().toString(36).slice(2, 7), protocolVersion: 5, keepalive: 30, reconnectPeriod: 6000, connectTimeout: 12000, clean: true});
       c.on('connect', () => { c.subscribe(locTopic + '/+', {qos: 0}); budBadge(); if (shareLoc) shareNow(true); });
       c.on('message', (t, pl) => onBud(t, pl));
-      c.on('close', budBadge); c.on('error', er => { c.__err = String(er && er.message || er).slice(0, 80); });
+      c.on('close', budBadge); c.on('error', er => { c.__err = String(er && er.message || er).slice(0, 80); budBadge(); });
       return c;
     });
   }).catch(() => { if (busRoom === r) { busRoom = ''; toast('위치 같이 보기 서버에 연결하지 못했어요. 계획 동기화는 그대로 돼요.', 3500); } });
@@ -1505,7 +1505,10 @@ function budListHTML() {
   if (!list.length) return dbg + `<p class="note">${st} · 아직 위치를 보내는 사람이 없어요. 상대 휴대폰에서도 <b>내 위치 보내기</b>를 켜야 보여요.</p>`;
   return `<p class="note" style="margin-bottom:0">${st}</p><ul class="budl">${list.map(([dev, b]) => { const age = Math.floor((Date.now() - b.ts) / 60000); return `<li><i style="background:${b.col}"></i><button type="button" class="row" data-id="bd_${esc(dev)}" style="padding:4px 0;min-height:40px;border:0"><span class="nm">${esc(b.n)}</span><small>${age < 1 ? '방금' : age + '분 전'}</small><span class="ds">${distLabel('bd_' + dev)}</span></button></li>`; }).join('')}</ul>`;
 }
-function budBadge() { syncBadge(); const bl = $('budlist'); if (bl) bl.innerHTML = budListHTML(); }
+function budBadge() {
+  syncBadge(); const bl = $('budlist'); if (bl) { const h = budListHTML(); if (bl.innerHTML !== h) bl.innerHTML = h; }
+  const dg = DEBUG && $('dbg'); if (dg) dg.textContent = 'relay: ' + (mq.map(c => c.options.hostname + ':' + c.options.port + ' ' + (c.connected ? 'OK' : c.reconnecting ? 'retry' : 'wait') + (c.__err ? ' ' + c.__err : '')).join(' | ') || (mqLoad ? 'mqtt.js loaded' : 'no mqtt'));
+}
 function renderSync() {
   view = 'sync'; sel = null; markSel(null);
   $('shtitle').textContent = '← 목록으로';
