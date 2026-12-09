@@ -1507,6 +1507,7 @@ function budListHTML() {
 }
 function budBadge() {
   syncBadge(); const bl = $('budlist'); if (bl) { const h = budListHTML(); if (bl.innerHTML !== h) bl.innerHTML = h; }
+  if (DEBUG) document.title = 'relay: ' + (mq.map(c => c.options.hostname + ':' + c.options.port + '=' + (c.connected ? 'OK' : c.reconnecting ? 'retry' : 'wait') + (c.__err ? '(' + c.__err.slice(0, 40) + ')' : '')).join(' | ') || 'none') + ' bud=' + Object.keys(BUD).length;
   const dg = DEBUG && $('dbg'); if (dg) dg.textContent = 'relay: ' + (mq.map(c => c.options.hostname + ':' + c.options.port + ' ' + (c.connected ? 'OK' : c.reconnecting ? 'retry' : 'wait') + (c.__err ? ' ' + c.__err : '')).join(' | ') || (mqLoad ? 'mqtt.js loaded' : 'no mqtt'));
 }
 function renderSync() {
